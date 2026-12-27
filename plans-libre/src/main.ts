@@ -10,11 +10,15 @@ import { showLayers } from './ui-layers';
 import { showFolders } from './ui-places';
 import { initSearch } from './ui-search';
 import { initRouting } from './ui-route';
+import { initTheme } from './theme';
+import { showSettings } from './ui-settings';
 
+initTheme();
 initPwa();
 $('btn-layers').innerHTML = ICONS.layers; // constantes internes uniquement
 $('btn-locate').innerHTML = ICONS.locate;
 $('btn-places').innerHTML = ICONS.places;
+$('btn-settings').innerHTML = ICONS.settings;
 
 try {
   createMap('map');
@@ -30,6 +34,7 @@ initSearch();
 initRouting();
 $('btn-layers').onclick = showLayers;
 $('btn-places').onclick = showFolders;
+$('btn-settings').onclick = showSettings;
 
 const b3d = $('btn-3d');
 b3d.onclick = () => {

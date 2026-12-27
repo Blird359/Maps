@@ -12,6 +12,16 @@
     <meta name="apple-mobile-web-app-title" content="Plans" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <script>
+      // Applique le thème mémorisé avant le premier rendu pour éviter un flash de couleur.
+      try {
+        var prefs = JSON.parse(localStorage.getItem('plans.theme') || 'null') || {};
+        var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var mode = prefs.mode === 'light' || prefs.mode === 'dark' ? prefs.mode : systemDark ? 'dark' : 'light';
+        document.documentElement.dataset.themeStyle = typeof prefs.style === 'string' ? prefs.style : 'moderne';
+        document.documentElement.dataset.themeMode = mode;
+      } catch (e) { /* stockage indisponible : thème par défaut */ }
+    </script>
     <link rel="icon" href="./icons/favicon.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <!-- splash:start -->
@@ -67,6 +77,7 @@
       <button id="btn-3d" class="round text" aria-label="Basculer 2D / 3D" aria-pressed="false">3D</button>
       <button id="btn-locate" class="round" aria-label="Ma position" data-mode="off"></button>
       <button id="btn-places" class="round" aria-label="Mes points"></button>
+      <button id="btn-settings" class="round" aria-label="Réglages"></button>
       <button id="install" class="pill" hidden>Installer</button>
     </nav>
 
