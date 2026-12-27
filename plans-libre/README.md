@@ -1,0 +1,109 @@
+# Plans libre
+
+PWA de cartes en français, pensée d'abord pour l'iPhone : carte 3D, couches IGN
+(France et Espagne, Canaries comprises), points GPX/KML/CSV, recherche,
+itinéraires et guidage à l'écran. Aucun compte, aucun pistage.
+
+## Démarrer
+
+Node 22 ou plus récent.
+
+```sh
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # tests unitaires
+npm run build      # vérification des types + version de production dans dist/
+npm run e2e        # parcours navigateur (après build ; Chrome requis, CHROME=/chemin si besoin)
+```
+
+## Déployer en HTTPS (obligatoire)
+
+La géolocalisation, la boussole, le maintien de l'écran et le service worker ne
+fonctionnent qu'en HTTPS (`localhost` excepté). `dist/` est un site statique ;
+les chemins sont relatifs, il peut donc vivre dans un sous-dossier.
+
+**Cloudflare Pages / Netlify** (le plus simple) : relier le dépôt, commande
+`npm run build`, dossier publié `dist`, variable `NODE_VERSION=22`. HTTPS automatique.
+
+**GitHub Pages** : Settings → Pages → Source « GitHub Actions ». Le workflow
+`.github/workflows/pages.yml` fourni construit et publie à chaque poussée sur `main`.
+
+**Son propre serveur** (Caddy gère le certificat tout seul ; il faut un nom de domaine) :
+
+```
+cartes.exemple.fr {
+  root * /srv/plans/dist
+  file_server
+  @frais path / /index.html /sw.js /manifest.webmanifest
+  header @frais Cache-Control "no-cache"
+}
+```
+
+`sw.js` ne doit pas être mis en cache longtemps, sinon les mises à jour n'arrivent pas.
+
+**Essayer sur un iPhone depuis son ordinateur** : un tunnel HTTPS
+(`cloudflared tunnel --url http://localhost:4173` après `npm run preview`).
+Il faudra peut-être autoriser le nom d'hôte du tunnel dans `preview.allowedHosts`.
+
+## Configuration
+
+Copier `.env.example` en `.env.local` avant le build.
+
+| Variable | Rôle |
+| --- | --- |
+| `VITE_VALHALLA_URL` | Serveur d'itinéraires par défaut (modifiable aussi dans l'application) |
+| `VITE_PHOTON_URL` | Serveur de recherche |
+
+## Sources et conditions
+
+Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
+
+| Service | Licence / conditions | À savoir |
+| --- | --- | --- |
+| [OpenFreeMap](https://openfreemap.org/tos/) | Gratuit, sans garantie ; données OpenStreetMap (ODbL) | **Il faut avoir 18 ans ou plus pour intégrer le service public dans un site ou une appli** |
+| [Mapterhorn](https://mapterhorn.com/attribution) | Données ouvertes variées | Aucune limite d'usage publiée trouvée |
+| [Géoplateforme IGN](https://cartes.gouv.fr/) | Données publiques IGN | Limites exactes des tuiles WMTS non retrouvées : à confirmer |
+| [IGN Espagne / PNOA](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf) | CC-BY 4.0 | Attribution obligatoire sur la carte |
+| [Photon (komoot)](https://github.com/komoot/photon) | Serveur de démonstration | Usage raisonnable, sinon blocage ; héberger le sien pour du trafic |
+| [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
+
+Pour un site public fréquenté, héberger Valhalla et Photon soi-même.
+
+Bibliothèques : MapLibre GL JS (BSD-3), @tmcw/togeojson (BSD-2), Papa Parse (MIT),
+idb (ISC), @mapbox/polyline (BSD-3), Turf (MIT), Workbox / vite-plugin-pwa (MIT).
+[cartes](https://github.com/cartesapp/cartes) et
+[open-cairn](https://github.com/Plonk42/open-cairn) (AGPL) ont été consultés ;
+aucun code n'en a été copié.
+
+## Cache
+
+Seules les tuiles réellement consultées sont gardées, 7 jours au plus, sans préchargement :
+800 (OpenFreeMap), 150 (relief), 600 (IGN France), 600 (PNOA). La limite est en nombre
+d'entrées, pas en octets ; le cache est vidé si le quota du navigateur est atteint.
+
+## Vie privée
+
+Points, dossiers et réglages restent dans le navigateur. Les fournisseurs reçoivent ce qui
+est nécessaire à leur service (et l'adresse IP) : tuiles de la zone affichée, texte cherché
+avec le centre de la vue arrondi, départ et arrivée d'un itinéraire.
+
+Effacer les données du site dans le navigateur efface aussi les points : exporter de temps
+en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stockage.
+
+## Utilisation
+
+- Appui long (ou clic droit) sur la carte : point libre, à enregistrer ou à rejoindre.
+- « Partir d'ici » : aperçu d'un itinéraire depuis un autre point que sa position.
+- Bouton position : suivi, puis suivi orienté selon le cap.
+
+## Limites connues
+
+- Les tests utilisent des **tuiles et réponses simulées**, dans Chrome. Rien n'a été testé
+  avec les vrais serveurs, ni sur Safari ou un appareil réel.
+- Guidage à l'écran uniquement : pas de voix, et il s'arrête si l'écran est verrouillé.
+- Emprises France/Espagne simplifiées : près des frontières, l'activation est approximative.
+- Pas de zones hors connexion à télécharger.
+
+## Licence
+
+AGPL-3.0-or-later (voir `LICENSE`).

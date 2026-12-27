@@ -1,0 +1,39 @@
+{
+  "name": "plans-libre",
+  "version": "1.0.0",
+  "description": "PWA de cartes libre",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "@mapbox/polyline": "^1.2.1",
+    "@tmcw/togeojson": "^7.1.4",
+    "@turf/helpers": "^7.5.1",
+    "@turf/length": "^7.5.1",
+    "@turf/nearest-point-on-line": "^7.5.1",
+    "idb": "^8.0.4",
+    "maplibre-gl": "^6.23.1",
+    "papaparse": "^5.7.2"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/mapbox__polyline": "^1.0.5",
+    "@types/papaparse": "^5.5.3",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
