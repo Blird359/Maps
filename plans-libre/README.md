@@ -83,6 +83,8 @@ aucun code n'en a été copié.
 Seules les tuiles réellement consultées sont gardées, 7 jours au plus, sans préchargement :
 800 (OpenFreeMap), 150 (relief), 600 (IGN France), 600 (PNOA). La limite est en nombre
 d'entrées, pas en octets ; le cache est vidé si le quota du navigateur est atteint.
+Les zones téléchargées pour le routage hors connexion sont stockées dans IndexedDB
+(stockage « zones ») et supprimables dans Fonds et couches.
 
 ## Vie privée
 
@@ -90,7 +92,7 @@ Points, dossiers et réglages restent dans le navigateur. Les fournisseurs reço
 est nécessaire à leur service (et l'adresse IP) : tuiles de la zone affichée, texte cherché
 avec le centre de la vue arrondi, départ et arrivée d'un itinéraire, coordonnées des fiches
 lieux consultées pour leur enrichissement via Overpass et leur nom envoyé à Wikimedia Commons
-pour la recherche de photos.
+pour la recherche de photos, emprise des zones téléchargées pour le routage hors connexion.
 
 Effacer les données du site dans le navigateur efface aussi les points : exporter de temps
 en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stockage.
@@ -102,6 +104,10 @@ en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stocka
   avec itinéraire, départ d'ici et enregistrement dans un dossier.
 - « Partir d'ici » : aperçu d'un itinéraire depuis un autre point que sa position.
 - Bouton position : suivi, puis suivi orienté selon le cap.
+- Hors connexion : « Télécharger la zone affichée » dans Fonds et couches (routes OSM
+  via Overpass, stockées sur l'appareil), puis cochez « Itinéraire hors connexion »
+  dans l'itinéraire — automatique si vous êtes hors ligne. En voiture, un marqueur
+  voiture suit le cap pendant le guidage.
 
 ## Limites connues
 
@@ -109,7 +115,8 @@ en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stocka
   avec les vrais serveurs, ni sur Safari ou un appareil réel.
 - Guidage à l'écran uniquement : pas de voix, et il s'arrête si l'écran est verrouillé.
 - Emprises France/Espagne simplifiées : près des frontières, l'activation est approximative.
-- Pas de zones hors connexion à télécharger.
+- Routage hors connexion simplifié : sens unique basique, pas de restrictions de
+  circulation ni d'évitements, consignes approximatives ; zones limitées à 10 000 routes.
 
 ## Licence
 

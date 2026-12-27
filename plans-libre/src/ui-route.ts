@@ -8,6 +8,7 @@ import { createTracker } from './guidance';
 import { DEFAULT_VALHALLA_URL } from './config';
 import { fit } from './places';
 import { maneuverIcon, maneuverIconSvg, type ManeuverIcon } from './maneuver';
+import { computeOfflineRoute } from './offline-route';
 import type { Place } from './ui-place';
 
 let route: Route | null = null;
@@ -15,6 +16,7 @@ let controller: AbortController | null = null;
 let was3d = false;
 let onceFix: ((f: Fix) => void) | null = null;
 let departure: Place | null = null; // départ choisi à la main ; sinon la position actuelle
+let forceOffline = false; // routage local sur une zone téléchargée
 
 export function setDeparture(place: Place) {
   departure = place;
@@ -60,6 +62,9 @@ export function showDirections(destination: Place) {
     void compute();
   };
 
+  const offlineCheck = h('input', { type: 'checkbox', checked: forceOffline });
+  offlineCheck.onchange = () => { forceOffline = offlineCheck.checked; void compute(); };
+
   const compute = async () => {
     if (!from) return;
     controller?.abort();
@@ -68,7 +73,10 @@ export function showDirections(destination: Place) {
     start.hidden = true;
     summary.textContent = 'Calcul de l’itinéraire…';
     try {
-      const result = await fetchRoute(from, destination, mode, signal);
+      // Hors ligne, le routage local prend le relais automatiquement.
+      const result = forceOffline || !navigator.onLine
+        ? await computeOfflineRoute(from, destination, mode)
+        : await fetchRoute(from, destination, mode, signal);
       if (signal.aborted) return;
       route = result;
       draw();
@@ -77,14 +85,16 @@ export function showDirections(destination: Place) {
       fit([{ type: 'Feature', properties: { name: '' }, geometry: { type: 'LineString', coordinates: result.coords } }]);
     } catch (e) {
       if ((e as Error).name !== 'AbortError')
-        summary.textContent = navigator.onLine ? (e as Error).message : 'Itinéraires indisponibles hors connexion.';
+        summary.textContent = (e as Error).message || 'Itinéraire indisponible.';
     }
   };
 
   openPanel(`Vers ${destination.name}`, [
     origin && h('div', { className: 'row' }, h('span', { className: 'muted', textContent: `Départ : ${origin.name} (aperçu sans guidage)` }),
       h('button', { textContent: 'Partir de ma position', onclick: () => { departure = null; showDirections(destination); } })),
-    h('div', { className: 'row' }, ...chips), summary, h('div', { className: 'row' }, start),
+    h('div', { className: 'row' }, ...chips),
+    h('label', { className: 'option' }, offlineCheck, h('span', { textContent: 'Itinéraire hors connexion (zone téléchargée)' })),
+    summary, h('div', { className: 'row' }, start),
     h('details', {}, h('summary', { className: 'muted', textContent: 'Serveur d’itinéraires' }), server,
       h('p', { className: 'muted', textContent: `Actuel : ${new URL(valhallaUrl()).host}. Il reçoit le départ et l’arrivée. Le serveur public FOSSGIS est réservé aux essais. Calcul Valhalla, données © OpenStreetMap.` })),
   ], clearRoute);

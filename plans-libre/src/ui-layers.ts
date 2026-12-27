@@ -1,10 +1,12 @@
-import { h } from './dom';
+import { h, toast } from './dom';
 import { BASEMAPS } from './config';
 import { OVERLAYS } from './layers';
 import { coveredBy, map, overlayState, setBasemap, setHillshade, setOverlay, state } from './map';
 import { openPanel } from './panel';
+import { deleteZone, listZones, type ZoneData } from './store';
+import { downloadZone, evictZone } from './offline-route';
 
-export function showLayers() {
+export async function showLayers() {
   const chips = BASEMAPS.map((b) => h('button', {
     textContent: b.label, 'aria-pressed': String(state.basemap === b.id),
     onclick: () => { setBasemap(b.id); chips.forEach((c, i) => c.setAttribute('aria-pressed', String(BASEMAPS[i]!.id === b.id))); },
@@ -30,10 +32,46 @@ export function showLayers() {
 
   const relief = h('input', { type: 'checkbox', checked: state.hillshade, onchange: () => setHillshade(relief.checked) });
   const refresh = () => statuses.forEach((fn) => fn());
+
+  let zones: ZoneData[] = [];
+  try { zones = await listZones(); } catch { /* stockage indisponible */ }
+  const download = h('button', { textContent: 'Télécharger la zone affichée' });
+  let busy = false;
+  download.onclick = async () => {
+    if (busy) return;
+    busy = true;
+    download.disabled = true;
+    toast('Téléchargement de la zone (connexion requise)…');
+    const b = map.getBounds();
+    try {
+      const zone = await downloadZone([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], `Zone ${zones.length + 1}`);
+      zones.push(zone);
+      toast(`${zone.ways.length} routes téléchargées. Itinéraires hors connexion disponibles.`, 6000);
+      await showLayers();
+    } catch (e) {
+      toast((e as Error).message, 6000);
+    } finally {
+      busy = false;
+      download.disabled = false;
+    }
+  };
+  const zoneItems = zones.map((z) => h('li', {}, h('div', { className: 'option' },
+    h('span', { textContent: `${z.name} · ${z.ways.length} routes` }),
+    h('button', { className: 'danger', textContent: 'Supprimer', onclick: async () => {
+      await deleteZone(z.id);
+      evictZone(z.id);
+      await showLayers();
+    } }))));
+
   map.on('moveend', refresh);
   openPanel('Fonds et couches', [
     h('h3', { textContent: 'Fond de carte' }), h('div', { className: 'row' }, ...chips),
     h('h3', { textContent: 'Couches' }), h('ul', { className: 'list' }, ...rows,
       h('li', {}, h('label', { className: 'option' }, relief, h('span', { textContent: 'Ombrage du relief' })))),
+    h('h3', { textContent: 'Hors connexion' }),
+    h('div', { className: 'row' }, download),
+    zones.length
+      ? h('ul', { className: 'list' }, ...zoneItems)
+      : h('p', { className: 'muted', textContent: 'Aucune zone téléchargée. Téléchargez la vue actuelle pour des itinéraires sans connexion.' }),
   ], () => map.off('moveend', refresh));
 }
