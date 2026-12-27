@@ -7,6 +7,7 @@ import { fetchRoute, formatDistance, formatDuration, MODES, valhallaUrl, type Lo
 import { createTracker } from './guidance';
 import { DEFAULT_VALHALLA_URL } from './config';
 import { fit } from './places';
+import { maneuverIcon, maneuverIconSvg, type ManeuverIcon } from './maneuver';
 import type { Place } from './ui-place';
 
 let route: Route | null = null;
@@ -111,6 +112,8 @@ function startGuidance(destination: Place, mode: Mode) {
   document.body.classList.add('guiding');
   was3d = state.is3d;
   $('guide').hidden = false;
+  lastInstruction = '';
+  renderGuide({ main: 'Guidage', instruction: `vers ${destination.name}`, info: '', icon: 'straight', state: 'nav' });
   if (!state.is3d) { set3d(true); syncButton3d(); }
   follow('compass');
   void keepAwake('guidage', true);
@@ -133,16 +136,31 @@ function stopGuidance() {
   syncButton3d();
 }
 
-function renderGuide(main: string, instruction: string, info: string) {
-  $('guide').replaceChildren(
-    h('div', { className: 'dist', textContent: main }),
-    h('div', { className: 'instr', textContent: instruction }),
+interface GuideView { main: string; instruction: string; info: string; icon: ManeuverIcon; state: 'nav' | 'warn' | 'arrived' }
+
+function renderGuide({ main, instruction, info, icon, state }: GuideView) {
+  const guide = $('guide');
+  guide.classList.toggle('warn', state === 'warn');
+  guide.classList.toggle('arrived', state === 'arrived');
+  guide.replaceChildren(
+    h('div', { className: 'guide-main' },
+      h('span', { className: 'guide-icon', innerHTML: maneuverIconSvg(icon) }), // constante interne
+      h('div', {},
+        h('div', { className: 'dist', textContent: main }),
+        h('div', { className: 'instr', textContent: instruction }))),
+    ...(info ? [h('div', { className: 'muted guide-info', textContent: info })] : []),
     h('div', { className: 'row' },
-      h('span', { className: 'muted', textContent: info }),
       h('span', {},
         h('button', { textContent: 'Recentrer', onclick: () => follow('compass') }), ' ',
         h('button', { className: 'danger', textContent: 'Quitter', onclick: stopGuidance }))),
   );
+}
+
+/** Annonce vocale/lecteur d’écran uniquement quand la consigne change, pas à chaque position. */
+let lastInstruction = '';
+function announce(text: string) {
+  const el = $('guide-live');
+  if (el && text !== lastInstruction) { lastInstruction = text; el.textContent = text; }
 }
 
 function update(fix: Fix) {
@@ -150,14 +168,24 @@ function update(fix: Fix) {
   if (!s) return;
   const p = s.track([fix.lon, fix.lat]);
   if (p.arrived) {
-    renderGuide('Arrivé', s.destination.name, '');
+    renderGuide({ main: 'Arrivée', instruction: s.destination.name, info: '', icon: 'arrive', state: 'arrived' });
+    announce(`Vous êtes arrivé à ${s.destination.name}.`);
     void keepAwake('guidage', false);
     return;
   }
   // Hors itinéraire seulement si l'écart dépasse l'imprécision du GPS, plusieurs fois de suite.
   s.offCount = p.offRoute > Math.max(40, fix.accuracy * 1.5) ? s.offCount + 1 : 0;
-  const info = `${formatDuration(p.seconds)} · ${formatDistance(p.remaining)}`;
-  renderGuide(formatDistance(p.toManeuver), s.offCount ? 'Vous semblez hors de l’itinéraire.' : p.instruction, info);
+  const off = s.offCount > 0;
+  const info = `vers ${s.destination.name} · ${formatDuration(p.seconds)} · ${formatDistance(p.remaining)}`;
+  renderGuide({
+    main: formatDistance(p.toManeuver),
+    instruction: off ? 'Vous semblez hors de l’itinéraire.' : p.instruction,
+    info,
+    icon: off ? 'straight' : maneuverIcon(p.instruction),
+    state: off ? 'warn' : 'nav',
+  });
+  if (off && s.offCount === 1) announce('Vous semblez hors de l’itinéraire.');
+  else if (!off && p.instruction !== lastInstruction) announce(p.instruction);
   if (s.offCount >= 3 && !s.rerouting && Date.now() - s.lastReroute > 15_000) void reroute(fix);
 }
 
