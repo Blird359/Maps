@@ -140,7 +140,7 @@ function stopGuidance() {
   setVehicleKind('dot');
   clearRoute();
   $('guide').hidden = true;
-  $('sheet').hidden = false;
+  $('sheet').hidden = true;
   document.body.classList.remove('guiding');
   void keepAwake('guidage', false);
   set3d(was3d);

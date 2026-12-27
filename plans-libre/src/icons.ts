@@ -40,6 +40,14 @@ export const ICONS = {
   phone: svg(path('M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-4-2-2 2c-3.5-1.5-6.5-4.5-8-8l2-2z')),
   globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'),
   arrowLeft: svg(path('M19 12H5M11 6l-6 6 6 6')),
+  restaurant: svg('<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M16 3v18M16 3c4 2 4 7 0 9"/>'),
+  cafe: svg('<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 3v2M11 3v2"/>'),
+  parking: svg('<path d="M6 21V3h7a6 6 0 0 1 0 12H6M6 8h7"/>'),
+  shoes: svg('<path d="M3 15c4 0 5-5 8-5 2 0 2 3 5 3 3 0 5 2 5 5v2H3zM3 18h18M8 10l2 2M11 8l2 2"/>'),
+  shopping: svg('<path d="M5 8h14l-1 13H6zM9 9V6a3 3 0 0 1 6 0v3"/>'),
+  pharmacy: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>'),
+  hotel: svg('<path d="M3 20V5M3 15h18v5M7 15v-4h5a3 3 0 0 1 3 3v1M3 10h4"/>'),
+  attraction: svg('<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M8 10h.01M16 10h.01"/>'),
   palette: svg('<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="9" r="1"/><path d="M12 21a3 3 0 0 1 0-6h2a2 2 0 0 0 2-2"/>'),
 } as const;
 

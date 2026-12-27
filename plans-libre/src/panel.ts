@@ -12,7 +12,9 @@ export function openPanel(title: string, content: (Node | null | false)[], close
   panel.replaceChildren(h('div', { className: 'head' }, heading, close), ...content.filter((c): c is Node => !!c));
   panel.hidden = false;
   panel.scrollTop = 0;
+  $('sheet').hidden = false;
   $('sheet').classList.add('has-panel');
+  document.body.classList.add('panel-open');
 }
 
 export function closePanel() {
@@ -21,4 +23,6 @@ export function closePanel() {
   $('panel').hidden = true;
   $('panel').replaceChildren();
   $('sheet').classList.remove('has-panel');
+  $('sheet').hidden = true;
+  document.body.classList.remove('panel-open');
 }

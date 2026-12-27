@@ -67,6 +67,14 @@ describe('fetchPlaceInfo', () => {
     await fetchPlaceInfo(2.3501, 48.8501, 'Café');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it('privilégie l’identifiant OSM quand il est connu', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ elements: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchPlaceInfo(2.3501, 48.8501, 'Café', { type: 'node', id: 42 });
+    const [, init] = fetchMock.mock.calls[0]! as [string, { body: URLSearchParams }];
+    expect(init.body.get('data')).toContain('node(42)');
+    expect(init.body.get('data')).not.toContain('around:60');
+  });
   it('retourne null hors connexion ou en cas d’erreur serveur', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await expect(fetchPlaceInfo(1.1, 42.1, 'X')).resolves.toBeNull();

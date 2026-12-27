@@ -1,8 +1,10 @@
 # Plans libre
 
 PWA de cartes en français, pensée d'abord pour l'iPhone : carte 3D, couches IGN
-(France et Espagne, Canaries comprises), points GPX/KML/CSV, recherche,
-itinéraires et guidage à l'écran. Aucun compte, aucun pistage.
+(France et Espagne, Canaries comprises), points GPX/KML/CSV, recherche par texte
+ou catégorie, itinéraires et guidage à l'écran. Interface tactile inspirée des
+applications de cartes courantes, avec point de position lissé et cercle de
+précision. Aucun compte, aucun pistage.
 
 ## Démarrer
 
@@ -89,15 +91,21 @@ Seules les tuiles réellement consultées sont gardées, 7 jours au plus, sans p
 800 (OpenFreeMap), 150 (relief), 600 (IGN France), 600 (PNOA). La limite est en nombre
 d'entrées, pas en octets ; le cache est vidé si le quota du navigateur est atteint.
 Les zones téléchargées pour le routage hors connexion sont stockées dans IndexedDB
-(stockage « zones ») et supprimables dans Fonds et couches.
+(stockage « zones ») et supprimables dans Fonds et couches. Pour en créer une,
+ouvrez « Fonds et couches », choisissez « Dessiner une zone carrée », puis glissez
+sur la carte : l'emprise dessinée est utilisée, pas un itinéraire.
 
 ## Vie privée
 
 Points, dossiers et réglages restent dans le navigateur. Les fournisseurs reçoivent ce qui
 est nécessaire à leur service (et l'adresse IP) : tuiles de la zone affichée, texte cherché
-avec le centre de la vue arrondi, départ et arrivée d'un itinéraire, coordonnées des fiches
-lieux consultées pour leur enrichissement via Overpass et leur nom envoyé à Wikimedia Commons
-pour la recherche de photos, emprise des zones téléchargées pour le routage hors connexion.
+avec le centre de la vue arrondi, départ et arrivée d'un itinéraire, emprise des zones
+téléchargées pour le routage hors connexion. Les catégories Overpass utilisent un centre
+arrondi ; quand l'identifiant OSM est connu, la fiche est demandée par cet identifiant au
+lieu d'envoyer ses coordonnées exactes. Wikimedia Commons reçoit seulement le nom du lieu
+pour retrouver des photos libre de droits, avec auteur et licence affichés. Les notes et
+avis Google/Tripadvisor ne sont pas copiés : ils nécessiteraient leurs API et leurs conditions
+d'utilisation.
 
 Effacer les données du site dans le navigateur efface aussi les points : exporter de temps
 en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stockage.
@@ -108,11 +116,21 @@ en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stocka
 - Toucher un point enregistré, un tracé ou un lieu de la carte (magasin, restaurant…) : sa fiche,
   avec itinéraire, départ d'ici et enregistrement dans un dossier.
 - « Partir d'ici » : aperçu d'un itinéraire depuis un autre point que sa position.
-- Bouton position : suivi, puis suivi orienté selon le cap.
-- Hors connexion : « Télécharger la zone affichée » dans Fonds et couches (routes OSM
+- Barre de recherche en haut : adresse ou lieu ; les puces permettent de chercher restaurants,
+  cafés, parkings, chaussures, supermarchés, pharmacies, hôtels et lieux à visiter via Overpass.
+- Bouton position : suivi, puis suivi orienté selon le cap. Le point est lissé et le cercle bleu
+  montre la marge d'erreur lorsque le zoom est assez rapproché.
+- Hors connexion : « Dessiner une zone carrée » dans Fonds et couches (routes OSM
   via Overpass, stockées sur l'appareil), puis cochez « Itinéraire hors connexion »
   dans l'itinéraire — automatique si vous êtes hors ligne. En voiture, un marqueur
   voiture 3D suit le cap pendant le guidage.
+
+## Réglages
+
+Le panneau Réglages regroupe les animations, les vibrations, la précision GPS, le lissage du
+point, le cercle de précision, les bâtiments 3D, les styles visuels et les modes clair/sombre.
+Le fond sombre renforce les routes, les limites et les libellés. Les choix sont locaux à
+l'appareil.
 
 ## Limites connues
 

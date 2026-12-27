@@ -9,7 +9,15 @@ import { fetchPhotos } from './photos';
 import { setDeparture, showDirections } from './ui-route';
 import { icon } from './ui-icons';
 
-export interface Place { lon: number; lat: number; name: string; detail?: string }
+export interface Place {
+  lon: number;
+  lat: number;
+  name: string;
+  detail?: string;
+  category?: string;
+  osmType?: string;
+  osmId?: number;
+}
 
 let marker: Marker | null = null;
 
@@ -42,7 +50,8 @@ const isCurrentPlace = (place: Place) => {
 /** Complète la fiche avec les tags OSM et les photos Commons ; ignoré si une autre fiche a pris le relais. */
 async function enrich(place: Place) {
   if (!place.name || place.name === 'Point sur la carte') return;
-  const info = await fetchPlaceInfo(place.lon, place.lat, place.name);
+  const info = await fetchPlaceInfo(place.lon, place.lat, place.name,
+    place.osmType && place.osmId ? { type: place.osmType, id: place.osmId } : undefined);
   if (info && isCurrentPlace(place)) {
     const rows = infoRows(info);
     if (rows.length) $('panel').append(h('h3', { textContent: 'Infos du lieu' }), ...rows);

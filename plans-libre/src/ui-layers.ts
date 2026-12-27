@@ -6,6 +6,8 @@ import { openPanel } from './panel';
 import { deleteZone, listZones, type ZoneData } from './store';
 import { downloadZone, evictZone } from './offline-route';
 import { icon } from './ui-icons';
+import { cancelAreaSelection, selectArea, type BBox } from './area-select';
+import { motionDuration } from './preferences';
 
 export async function showLayers() {
   const chips = BASEMAPS.map((b) => h('button', {
@@ -36,25 +38,28 @@ export async function showLayers() {
 
   let zones: ZoneData[] = [];
   try { zones = await listZones(); } catch { /* stockage indisponible */ }
-  const download = h('button', { className: 'primary' }, icon('download'), h('span', { textContent: 'Télécharger la zone affichée' }));
   let busy = false;
-  download.onclick = async () => {
+  const downloadBBox = async (bbox: BBox) => {
     if (busy) return;
     busy = true;
-    download.disabled = true;
-    toast('Téléchargement de la zone (connexion requise)…');
-    const b = map.getBounds();
+    toast('Téléchargement de la zone dessinée…', 6000);
     try {
-      const zone = await downloadZone([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], `Zone ${zones.length + 1}`);
+      const zone = await downloadZone(bbox, `Zone ${zones.length + 1}`);
       zones.push(zone);
-      toast(`${zone.ways.length} routes téléchargées. Itinéraires hors connexion disponibles.`, 6000);
+      map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 60, duration: motionDuration(500) });
+      toast(`${zone.ways.length} routes de la zone sont disponibles hors connexion.`, 6000);
       await showLayers();
-    } catch (e) {
-      toast((e as Error).message, 6000);
+    } catch (error) {
+      toast((error as Error).message, 6000);
     } finally {
       busy = false;
-      download.disabled = false;
     }
+  };
+  const download = h('button', { className: 'primary', disabled: false }, icon('download'),
+    h('span', { textContent: 'Dessiner une zone carrée' }));
+  download.onclick = () => {
+    if (busy) return;
+    selectArea((bbox) => void downloadBBox(bbox), () => toast('Sélection annulée.'));
   };
   const zoneItems = zones.map((z) => h('li', {},
     h('div', { className: 'option' },
@@ -73,9 +78,10 @@ export async function showLayers() {
     h('h3', { textContent: 'Couches' }), h('ul', { className: 'list' }, ...rows,
       h('li', {}, h('label', { className: 'option' }, relief, h('span', { textContent: 'Ombrage du relief' })))),
     h('h3', { textContent: 'Hors connexion' }),
+    h('p', { className: 'muted', textContent: 'Dessinez un carré sur la carte. Seules les routes de cette zone seront enregistrées pour les itinéraires locaux.' }),
     h('div', { className: 'row' }, download),
     zones.length
       ? h('ul', { className: 'list' }, ...zoneItems)
-      : h('p', { className: 'muted', textContent: 'Aucune zone téléchargée. Téléchargez la vue actuelle pour des itinéraires sans connexion.' }),
-  ], () => map.off('moveend', refresh));
+      : h('p', { className: 'muted', textContent: 'Aucune zone téléchargée pour le moment.' }),
+  ], () => { map.off('moveend', refresh); cancelAreaSelection(); });
 }

@@ -53,18 +53,24 @@ export function pickElement(elements: OverpassElement[], name?: string): Overpas
     ?? elements.find((e) => e.tags && Object.keys(e.tags).length > 0);
 }
 
-const query = (lon: number, lat: number) =>
-  `[out:json][timeout:10];(node(around:60,${lat},${lon})[name];way(around:60,${lat},${lon})[name];);out tags center 10;`;
+interface OsmIdentity { type?: string; id?: number }
+
+const query = (lon: number, lat: number, identity?: OsmIdentity) => {
+  if (identity?.id && identity.type && ['node', 'way', 'relation'].includes(identity.type)) {
+    return `[out:json][timeout:10];${identity.type}(${identity.id});out tags center;`;
+  }
+  return `[out:json][timeout:10];(node(around:60,${lat},${lon})[name];way(around:60,${lat},${lon})[name];);out tags center 10;`;
+};
 
 const cache = new Map<string, Promise<PlaceInfo | null>>();
 
-/** Requêtes limitées à 60 m autour du lieu consulté ; null hors connexion ou sans données. */
-export function fetchPlaceInfo(lon: number, lat: number, name?: string): Promise<PlaceInfo | null> {
-  const key = `${lon.toFixed(5)},${lat.toFixed(5)},${name ?? ''}`;
+/** Identifiant OSM privilégié, sinon requête limitée à 60 m ; null hors connexion ou sans données. */
+export function fetchPlaceInfo(lon: number, lat: number, name?: string, identity?: OsmIdentity): Promise<PlaceInfo | null> {
+  const key = identity?.id ? `osm:${identity.type ?? ''}:${identity.id}` : `${lon.toFixed(5)},${lat.toFixed(5)},${name ?? ''}`;
   let pending = cache.get(key);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch(OVERPASS_URL, { method: 'POST', body: new URLSearchParams({ data: query(lon, lat) }) });
+      const res = await fetch(OVERPASS_URL, { method: 'POST', body: new URLSearchParams({ data: query(lon, lat, identity) }) });
       if (!res.ok) return null;
       const data = (await res.json()) as { elements?: OverpassElement[] };
       return toPlaceInfo(pickElement(data.elements ?? [], name)?.tags);

@@ -1,8 +1,9 @@
 import './style.css';
+import './ui-redesign.css';
 import { $, toast } from './dom';
 import { ICONS, type IconName } from './icons';
 import { createMap, map, set3d, state } from './map';
-import { bindFollowInterrupt, cycleFollow, onModeChange } from './location';
+import { bindFollowInterrupt, cycleFollow, onModeChange, setVehicleKind } from './location';
 import { initPwa } from './pwa';
 import { initPlaces } from './places';
 import { initGestures } from './gestures';
@@ -13,13 +14,15 @@ import { initRouting } from './ui-route';
 import { getTheme, initTheme, resolveMode, setThemeMode } from './theme';
 import { showSettings } from './ui-settings';
 import { sync3dButton } from './ui-controls';
+import { applyPreferences, haptic, motionDuration } from './preferences';
 
 initTheme();
+applyPreferences();
 initPwa();
 
-document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
-  const name = el.dataset.icon as IconName;
-  if (name in ICONS) el.innerHTML = ICONS[name];
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach((element) => {
+  const name = element.dataset.icon as IconName;
+  if (name in ICONS) element.innerHTML = ICONS[name];
 });
 
 const syncThemeButton = () => {
@@ -34,24 +37,26 @@ syncThemeButton();
 
 try {
   createMap('map');
-} catch (e) {
-  console.error(e);
+} catch (error) {
+  console.error(error);
   toast('Cet appareil ne peut pas afficher la carte (WebGL indisponible).', 60_000);
-  throw e;
+  throw error;
 }
 bindFollowInterrupt();
 initPlaces();
 initGestures();
 initSearch();
 initRouting();
+setVehicleKind(state.is3d ? 'car' : 'dot');
 $('btn-layers').onclick = showLayers;
 $('btn-places').onclick = showFolders;
 $('btn-settings').onclick = showSettings;
 $('btn-3d').onclick = () => {
   set3d(!state.is3d);
+  setVehicleKind(state.is3d ? 'car' : 'dot');
   sync3dButton();
 };
-$('btn-north').onclick = () => map.easeTo({ bearing: 0, duration: 350 });
+$('btn-north').onclick = () => map.easeTo({ bearing: 0, duration: motionDuration(350) });
 $('btn-theme').onclick = () => {
   setThemeMode(resolveMode(getTheme().mode) === 'dark' ? 'light' : 'dark');
   syncThemeButton();
@@ -63,6 +68,11 @@ onModeChange((mode) => {
   button.setAttribute('aria-label', mode === 'off' ? 'Ma position' : mode === 'follow' ? 'Suivre ma position' : 'Suivre ma position avec le cap');
 });
 sync3dButton();
+
+document.addEventListener('pointerup', (event) => {
+  if ((event.target as Element).closest('button')) haptic();
+});
+window.addEventListener('plans:preferences', applyPreferences);
 
 (window as unknown as { __map: unknown }).__map = map;
 

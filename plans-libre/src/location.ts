@@ -2,15 +2,21 @@ import { Marker } from 'maplibre-gl';
 import { map, state } from './map';
 import { h, toast } from './dom';
 import { createCarElement } from './car-marker';
+import { getPreferences, motionDuration } from './preferences';
+import { smoothFix } from './location-utils';
+
+export { smoothFix } from './location-utils';
 
 export interface Fix { lon: number; lat: number; accuracy: number; speed: number | null; heading: number | null }
 export type FollowMode = 'off' | 'follow' | 'compass';
 
 let watchId: number | null = null;
 let marker: Marker | null = null;
+let accuracyMarker: Marker | null = null;
 let zoomPending = false;
 let compass: number | null = null;
 let mode: FollowMode = 'off';
+let displayedFix: Fix | null = null;
 export let lastFix: Fix | null = null;
 
 const listeners: ((f: Fix) => void)[] = [];
@@ -23,7 +29,6 @@ const heading = () =>
 
 let vehicle: 'dot' | 'car' = 'dot';
 
-/** Voiture pendant le guidage en voiture, point de position sinon. */
 export function setVehicleKind(kind: 'dot' | 'car') {
   if (vehicle === kind) return;
   vehicle = kind;
@@ -33,41 +38,61 @@ export function setVehicleKind(kind: 'dot' | 'car') {
 }
 
 function render() {
-  if (!lastFix) return;
+  const fix = displayedFix ?? lastFix;
+  if (!fix) return;
   if (!marker) {
-    const el = vehicle === 'car'
+    const element = vehicle === 'car'
       ? createCarElement()
       : h('div', { className: 'me' }, h('div', { className: 'me-cone' }), h('div', { className: 'me-dot' }));
-    marker = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' })
-      .setLngLat([lastFix.lon, lastFix.lat]).addTo(map);
+    marker = new Marker({ element, rotationAlignment: 'map', pitchAlignment: 'map' })
+      .setLngLat([fix.lon, fix.lat]).addTo(map);
   }
-  marker.setLngLat([lastFix.lon, lastFix.lat]);
-  const b = heading();
-  marker.setRotation(b ?? 0);
-  if (vehicle === 'dot') marker.getElement().classList.toggle('has-heading', b !== null);
+  marker.setLngLat([fix.lon, fix.lat]);
+  const bearing = heading();
+  marker.setRotation(bearing ?? 0);
+  if (vehicle === 'dot') marker.getElement().classList.toggle('has-heading', bearing !== null);
 }
 
-/** zoomIn : seulement à l'activation, pour laisser l'utilisateur dézoomer ensuite. */
+function renderAccuracy() {
+  const fix = displayedFix ?? lastFix;
+  if (!fix || !getPreferences().accuracyCircle || map.getZoom() < 14 || fix.accuracy <= 0) {
+    accuracyMarker?.remove();
+    accuracyMarker = null;
+    return;
+  }
+  const metersPerPixel = 40_075_016.686 * Math.cos(fix.lat * Math.PI / 180) / (256 * 2 ** map.getZoom());
+  const radius = Math.max(8, Math.min(220, fix.accuracy / metersPerPixel));
+  if (!accuracyMarker) {
+    const element = h('div', { className: 'accuracy-circle', 'aria-hidden': 'true' });
+    accuracyMarker = new Marker({ element }).setLngLat([fix.lon, fix.lat]).addTo(map);
+  }
+  accuracyMarker.setLngLat([fix.lon, fix.lat]);
+  const element = accuracyMarker.getElement();
+  element.style.width = `${radius * 2}px`;
+  element.style.height = `${radius * 2}px`;
+}
+
 function recenter(duration = 500, zoomIn = false) {
-  if (mode === 'off' || !lastFix) return;
+  const fix = displayedFix ?? lastFix;
+  if (mode === 'off' || !fix) return;
   map.easeTo(
-    { center: [lastFix.lon, lastFix.lat], ...(zoomIn ? { zoom: Math.max(map.getZoom(), 16) } : {}),
+    { center: [fix.lon, fix.lat], ...(zoomIn ? { zoom: Math.max(map.getZoom(), 16) } : {}),
       ...(mode === 'compass' && state.is3d ? { pitch: 60 } : {}),
-      bearing: mode === 'compass' ? heading() ?? map.getBearing() : map.getBearing(), duration },
+      bearing: mode === 'compass' ? heading() ?? map.getBearing() : map.getBearing(), duration: motionDuration(duration) },
     { follow: true },
   );
 }
 
-function setMode(m: FollowMode) {
-  if (mode === m) return;
-  mode = m;
-  onMode(m);
+function setMode(next: FollowMode) {
+  if (mode === next) return;
+  mode = next;
+  onMode(next);
 }
 
-function onOrientation(e: DeviceOrientationEvent & { webkitCompassHeading?: number }) {
+function onOrientation(event: DeviceOrientationEvent & { webkitCompassHeading?: number }) {
   let value: number | null = null;
-  if (typeof e.webkitCompassHeading === 'number') value = e.webkitCompassHeading;
-  else if (e.absolute && e.alpha !== null) value = 360 - e.alpha;
+  if (typeof event.webkitCompassHeading === 'number') value = event.webkitCompassHeading;
+  else if (event.absolute && event.alpha !== null) value = 360 - event.alpha;
   if (value === null) return;
   const next = (value + (screen.orientation?.angle ?? 0)) % 360;
   if (compass !== null && Math.abs(((next - compass + 540) % 360) - 180) < 3) return;
@@ -76,7 +101,6 @@ function onOrientation(e: DeviceOrientationEvent & { webkitCompassHeading?: numb
   if (mode === 'compass' && !map.isZooming()) recenter(200);
 }
 
-/** iOS exige que la permission boussole soit demandée pendant un geste de l'utilisateur. */
 async function startCompass() {
   const DOE = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
   if (!DOE) return;
@@ -94,22 +118,26 @@ export function startWatching() {
     return false;
   }
   void startCompass();
+  const preferences = getPreferences();
   watchId = navigator.geolocation.watchPosition(
     ({ coords }) => {
-      lastFix = { lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy,
+      const fix: Fix = { lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy,
         speed: coords.speed, heading: Number.isFinite(coords.heading) ? coords.heading : null };
+      lastFix = fix;
+      displayedFix = smoothFix(displayedFix, fix, getPreferences().smoothLocation);
       render();
+      renderAccuracy();
       recenter(500, zoomPending);
       if (mode !== 'off') zoomPending = false;
-      listeners.forEach((fn) => fn(lastFix!));
+      listeners.forEach((fn) => fn(fix));
     },
-    (err) => {
-      if (err.code === err.PERMISSION_DENIED) {
+    (error) => {
+      if (error.code === error.PERMISSION_DENIED) {
         stopWatching();
         toast('Accès à la position refusé. Autorisez-le dans les réglages du navigateur.', 6000);
       } else if (!lastFix) toast('Position introuvable pour le moment.');
     },
-    { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
+    { enableHighAccuracy: preferences.highAccuracy, maximumAge: preferences.highAccuracy ? 1000 : 5000, timeout: 20000 },
   );
   return true;
 }
@@ -121,7 +149,6 @@ function stopWatching() {
   void keepAwake('follow', false);
 }
 
-/** Bouton position : arrêt du suivi → suivi → suivi avec cap → suivi. */
 export function cycleFollow() {
   if (!startWatching()) return;
   setMode(mode === 'follow' ? 'compass' : 'follow');
@@ -130,22 +157,24 @@ export function cycleFollow() {
   recenter(500, true);
 }
 
-export function follow(m: FollowMode) {
-  if (m !== 'off' && !startWatching()) return;
-  setMode(m);
+export function follow(next: FollowMode) {
+  if (next !== 'off' && !startWatching()) return;
+  setMode(next);
   zoomPending = !lastFix;
   recenter(500, true);
 }
 
 export function bindFollowInterrupt() {
-  const stop = (e: { originalEvent?: unknown }) => {
-    if (e.originalEvent && mode !== 'off') { setMode('off'); void keepAwake('follow', false); }
+  const stop = (event: { originalEvent?: unknown }) => {
+    if (event.originalEvent && mode !== 'off') { setMode('off'); void keepAwake('follow', false); }
   };
   map.on('dragstart', stop);
   map.on('rotatestart', stop);
+  map.on('zoom', renderAccuracy);
+  map.on('moveend', renderAccuracy);
+  window.addEventListener('plans:preferences', renderAccuracy);
 }
 
-// Écran maintenu allumé tant qu'au moins une raison (suivi, guidage) est active.
 const reasons = new Set<string>();
 let lock: WakeLockSentinel | null = null;
 let pending = false;
@@ -153,7 +182,7 @@ async function refreshLock() {
   if (!reasons.size) { await lock?.release().catch(() => {}); lock = null; return; }
   if ((lock && !lock.released) || pending || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
   pending = true;
-  try { lock = await navigator.wakeLock.request('screen'); } catch { /* économie d'énergie */ }
+  try { lock = await navigator.wakeLock.request('screen'); } catch { }
   pending = false;
   if (!reasons.size) await refreshLock();
 }

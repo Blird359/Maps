@@ -8,13 +8,14 @@ import { STYLES, TERRAIN_TILEJSON, type BasemapId } from './config';
 import { bounds, zoneAt } from './coverage';
 import { OVERLAYS } from './layers';
 import { settings, toast } from './dom';
+import { getPreferences, motionDuration } from './preferences';
 
 setWorkerUrl(workerUrl);
 
 export interface LayerState { on: boolean; opacity: number }
 export const state = {
   basemap: settings.get<BasemapId>('basemap', 'auto'),
-  is3d: false,
+  is3d: settings.get('is3d', false),
   overlays: settings.get<Record<string, LayerState>>('overlays', {}),
   hillshade: settings.get('hillshade', false),
 };
@@ -22,6 +23,36 @@ export const overlayState = (id: string): LayerState => (state.overlays[id] ??= 
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const styleUrl = () => STYLES[state.basemap === 'auto' ? (dark.matches ? 'dark' : 'liberty') : state.basemap];
+const darkActive = () => state.basemap === 'dark' || (state.basemap === 'auto' && dark.matches);
+
+function enhanceDarkStyle() {
+  if (!darkActive()) return;
+  const set = (id: string, name: 'background-color' | 'fill-color' | 'line-color' | 'line-dasharray' | 'text-color' | 'text-halo-color', value: string | number | number[]) => {
+    try { map.setPaintProperty(id, name, value as never); } catch { }
+  };
+  for (const layer of map.getStyle().layers ?? []) {
+    const sourceLayer = (layer as { 'source-layer'?: string })['source-layer'];
+    if (layer.type === 'background') set(layer.id, 'background-color', '#10161d');
+    if (layer.type === 'fill' && sourceLayer === 'water') set(layer.id, 'fill-color', '#172c3b');
+    if (layer.type === 'fill' && sourceLayer === 'building') set(layer.id, 'fill-color', '#26313b');
+    if (layer.type === 'line') {
+      const road = sourceLayer === 'transportation' || /road|transportation/i.test(layer.id);
+      const boundary = sourceLayer === 'boundary' || /boundary/i.test(layer.id);
+      if (road) {
+        const major = /major|motorway|trunk|primary|route/i.test(layer.id);
+        set(layer.id, 'line-color', major ? '#c2ccd4' : '#7f8d99');
+      }
+      if (boundary) {
+        set(layer.id, 'line-color', '#71808e');
+        set(layer.id, 'line-dasharray', [2, 2]);
+      }
+    }
+    if (layer.type === 'symbol') {
+      set(layer.id, 'text-color', '#e1e7ec');
+      set(layer.id, 'text-halo-color', '#10161d');
+    }
+  }
+}
 
 const styleHooks: (() => void)[] = [];
 /** Appelé après chaque (re)chargement de style, pour replacer nos couches. */
@@ -37,6 +68,7 @@ export function createMap(container: string) {
     style: styleUrl(),
     center: last?.center ?? [-4, 40],
     zoom: last?.zoom ?? 3.8,
+    pitch: state.is3d ? 60 : 0,
     maxPitch: 75,
     attributionControl: false,
     hash: true,
@@ -55,6 +87,7 @@ export function createMap(container: string) {
   map.on('style.load', () => {
     ready = true;
     addLayers();
+    enhanceDarkStyle();
     styleHooks.forEach((fn) => fn());
   });
   map.on('moveend', () => {
@@ -70,6 +103,9 @@ export function createMap(container: string) {
     }
   });
   dark.addEventListener('change', () => { if (state.basemap === 'auto') reloadStyle(); });
+  window.addEventListener('plans:preferences', () => {
+    if (ready) { addLayers(); apply3d(); }
+  });
   return map;
 }
 
@@ -96,11 +132,11 @@ function addLayers() {
     map.addSource('hillshade-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
   }
   const style = map.getStyle();
-  if (!extrusionIds().length && style.sources.openmaptiles) {
+  if (!extrusionIds().length && style.sources.openmaptiles && getPreferences().buildings3d) {
     const buildings: LayerSpecification = {
       id: 'buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
       paint: {
-        'fill-extrusion-color': state.basemap === 'dark' || (state.basemap === 'auto' && dark.matches) ? '#3a3f47' : '#dcd8d0',
+        'fill-extrusion-color': darkActive() ? '#46535f' : '#dcd8d0',
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': 0.85,
@@ -166,11 +202,15 @@ function syncHillshade() {
 
 function apply3d() {
   map.setTerrain(state.is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
-  for (const id of extrusionIds()) map.setLayoutProperty(id, 'visibility', state.is3d ? 'visible' : 'none');
+  for (const id of extrusionIds()) {
+    map.setLayoutProperty(id, 'visibility', state.is3d && getPreferences().buildings3d ? 'visible' : 'none');
+  }
 }
 
 export function set3d(on: boolean) {
   state.is3d = on;
+  settings.set('is3d', on);
   if (ready) apply3d();
-  map.easeTo({ pitch: on ? 60 : 0, duration: 700 });
+  map.easeTo({ pitch: on ? 60 : 0, duration: motionDuration(700) });
+  window.dispatchEvent(new CustomEvent('plans:3d', { detail: on }));
 }
