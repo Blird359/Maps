@@ -93,6 +93,8 @@ en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stocka
 ## Utilisation
 
 - Appui long (ou clic droit) sur la carte : point libre, à enregistrer ou à rejoindre.
+- Toucher un point enregistré, un tracé ou un lieu de la carte (magasin, restaurant…) : sa fiche,
+  avec itinéraire, départ d'ici et enregistrement dans un dossier.
 - « Partir d'ici » : aperçu d'un itinéraire depuis un autre point que sa position.
 - Bouton position : suivi, puis suivi orienté selon le cap.
 

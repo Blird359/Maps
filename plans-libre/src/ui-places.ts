@@ -74,14 +74,15 @@ function showFolder(id: string) {
   ]);
 }
 
-export function openFeature(folder: Folder, index: number) {
+/** recenter = false pour un toucher directement sur la carte : la vue ne bouge pas. */
+export function openFeature(folder: Folder, index: number, recenter = true) {
   const feature = folder.features[index] as PlaceFeature | undefined;
   if (!feature) return;
-  fit([feature]);
+  if (recenter) fit([feature]);
   const remove = async () => {
     await saveFolder({ ...folder, features: folder.features.filter((_, i) => i !== index) });
     await refreshPlaces();
-    showFolder(folder.id);
+    if (recenter) showFolder(folder.id); else closePanel();
   };
   if (feature.geometry.type === 'Point') {
     const [lon, lat] = feature.geometry.coordinates as [number, number];
