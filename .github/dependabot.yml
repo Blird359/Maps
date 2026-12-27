@@ -1,0 +1,34 @@
+# dependabot.yml
+version: 2
+updates:
+  # mise à jour des dépendances npm dans plans-libre/
+  - package_ecosystem: npm
+    directory: "/plans-libre"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    open_pull_requests_limit: 10
+    groups:
+      maplibre:
+        patterns:
+          - "maplibre-gl"
+      vite:
+        patterns:
+          - "vite"
+          - "vite-plugin-pwa"
+      turf:
+        patterns:
+          - "@turf/*"
+    ignore:
+      # Ignorer les mises à jour majeures de maplibre-gl (breaking changes)
+      - dependency-name: "maplibre-gl"
+        update-types: ["version-update:semver-major"]
+
+  # mise à jour des actions GitHub
+  - package_ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "10:00"

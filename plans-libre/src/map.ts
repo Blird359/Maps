@@ -4,7 +4,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { STYLES, TERRAIN_TILEJSON, type BasemapId } from './config';
+import { STYLES, TERRAIN_TILEJSON, THROTTLE, ANIMATION_DURATION, type BasemapId } from './config';
 import { bounds, zoneAt } from './coverage';
 import { OVERLAYS } from './layers';
 import { settings, toast } from './dom';
@@ -12,7 +12,15 @@ import { settings, toast } from './dom';
 setWorkerUrl(workerUrl);
 
 export interface LayerState { on: boolean; opacity: number }
-export const state = {
+
+export interface MapState {
+  basemap: BasemapId;
+  is3d: boolean;
+  overlays: Record<string, LayerState>;
+  hillshade: boolean;
+}
+
+export const state: MapState = {
   basemap: settings.get<BasemapId>('basemap', 'auto'),
   is3d: false,
   overlays: settings.get<Record<string, LayerState>>('overlays', {}),
@@ -29,6 +37,15 @@ export const onStyle = (fn: () => void) => styleHooks.push(fn);
 
 export let map: MlMap;
 let ready = false;
+
+// Debounce pour la sauvegarde de la vue
+let viewSaveTimer: number | undefined;
+function debouncedSaveView() {
+  clearTimeout(viewSaveTimer);
+  viewSaveTimer = window.setTimeout(() => {
+    settings.set('view', { center: map.getCenter().toArray(), zoom: map.getZoom() });
+  }, THROTTLE.mapMoveSave);
+}
 
 export function createMap(container: string) {
   const last = settings.get<{ center: [number, number]; zoom: number } | null>('view', null);
@@ -58,13 +75,13 @@ export function createMap(container: string) {
     styleHooks.forEach((fn) => fn());
   });
   map.on('moveend', () => {
-    settings.set('view', { center: map.getCenter().toArray(), zoom: map.getZoom() });
+    debouncedSaveView();
     syncOverlays();
   });
   let warned = 0;
   map.on('error', (e) => {
     console.warn(e.error?.message ?? e);
-    if (navigator.onLine && Date.now() - warned > 30_000 && !ready) {
+    if (navigator.onLine && Date.now() - warned > THROTTLE.errorWarning && !ready) {
       warned = Date.now();
       toast('Le fond de carte ne répond pas. Vérifiez la connexion.');
     }
@@ -172,5 +189,5 @@ function apply3d() {
 export function set3d(on: boolean) {
   state.is3d = on;
   if (ready) apply3d();
-  map.easeTo({ pitch: on ? 60 : 0, duration: 700 });
+  map.easeTo({ pitch: on ? 60 : 0, duration: ANIMATION_DURATION.normal });
 }

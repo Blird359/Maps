@@ -10,11 +10,46 @@ Node 22 ou plus récent.
 
 ```sh
 npm ci
-npm run dev        # http://localhost:5173
-npm test           # tests unitaires
-npm run build      # vérification des types + version de production dans dist/
-npm run e2e        # parcours navigateur (après build ; Chrome requis, CHROME=/chemin si besoin)
+npm run dev              # http://localhost:5173
+npm test                 # tests unitaires
+npm run test:coverage    # tests avec rapport de couverture
+npm run test:watch       # tests en mode watch
+npm run lint             # vérifie le code avec ESLint
+npm run lint:fix         # corrige automatiquement les erreurs ESLint
+npm run format           # formate le code avec Prettier
+npm run format:check     # vérifie le formatage
+npm run typecheck        # vérification des types TypeScript
+npm run build            # build de production dans dist/
+npm run e2e              # parcours navigateur (après build ; Chrome requis, CHROME=/chemin si besoin)
 ```
+
+## Nouvelles fonctionnalités
+
+### Sauvegarde et restauration
+Exporter/importer tous vos dossiers et zones de carte dans un fichier JSON :
+- **Exporter** : génère un fichier `plans-libre-backup-AAAA-MM-JJ.json`
+- **Importer** : restaure les dossiers et zones depuis une sauvegarde
+
+### Partage de localisation
+Partagez votre position via :
+- Lien OpenStreetMap avec les coordonnées
+- URI `geo:` pour les applications de cartes natives
+- Copie dans le presse-papiers
+
+### Internationalisation (i18n)
+L'application supporte maintenant :
+- 🇫🇷 Français (défaut)
+- 🇬🇧 English
+
+La langue est détectée automatiquement depuis le navigateur, modifiable dans les paramètres.
+
+### Accessibilité (a11y)
+Améliorations d'accessibilité :
+- Support `prefers-reduced-motion` (réduction des animations)
+- Support `prefers-contrast` (contraste élevé)
+- Annonces pour lecteurs d'écran via `aria-live`
+- Focus visible amélioré
+- Navigation clavier complète dans les modales
 
 ## Déployer en HTTPS (obligatoire)
 
