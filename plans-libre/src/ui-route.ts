@@ -2,7 +2,7 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import { $, h, settings, toast } from './dom';
 import { map, onStyle, set3d, state } from './map';
 import { closePanel, openPanel } from './panel';
-import { follow, keepAwake, lastFix, onFix, startWatching, type Fix } from './location';
+import { follow, keepAwake, lastFix, onFix, setVehicleKind, startWatching, type Fix } from './location';
 import { fetchRoute, formatDistance, formatDuration, MODES, valhallaUrl, type LonLat, type Mode, type Route } from './routing';
 import { createTracker } from './guidance';
 import { DEFAULT_VALHALLA_URL } from './config';
@@ -112,6 +112,7 @@ function startGuidance(destination: Place, mode: Mode) {
   document.body.classList.add('guiding');
   was3d = state.is3d;
   $('guide').hidden = false;
+  setVehicleKind(mode === 'auto' ? 'car' : 'dot');
   lastInstruction = '';
   renderGuide({ main: 'Guidage', instruction: `vers ${destination.name}`, info: '', icon: 'straight', state: 'nav' });
   if (!state.is3d) { set3d(true); syncButton3d(); }
@@ -127,6 +128,7 @@ const syncButton3d = () => {
 
 function stopGuidance() {
   session = null;
+  setVehicleKind('dot');
   clearRoute();
   $('guide').hidden = true;
   $('sheet').hidden = false;

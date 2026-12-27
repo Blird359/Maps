@@ -1,6 +1,7 @@
 import { Marker } from 'maplibre-gl';
 import { map, state } from './map';
 import { h, toast } from './dom';
+import { createCarElement } from './car-marker';
 
 export interface Fix { lon: number; lat: number; accuracy: number; speed: number | null; heading: number | null }
 export type FollowMode = 'off' | 'follow' | 'compass';
@@ -20,17 +21,30 @@ export const onModeChange = (fn: (m: FollowMode) => void) => (onMode = fn);
 const heading = () =>
   lastFix && lastFix.heading !== null && (lastFix.speed ?? 0) > 1.5 ? lastFix.heading : compass;
 
+let vehicle: 'dot' | 'car' = 'dot';
+
+/** Voiture pendant le guidage en voiture, point de position sinon. */
+export function setVehicleKind(kind: 'dot' | 'car') {
+  if (vehicle === kind) return;
+  vehicle = kind;
+  marker?.remove();
+  marker = null;
+  if (lastFix) render();
+}
+
 function render() {
   if (!lastFix) return;
   if (!marker) {
-    const el = h('div', { className: 'me' }, h('div', { className: 'me-cone' }), h('div', { className: 'me-dot' }));
+    const el = vehicle === 'car'
+      ? createCarElement()
+      : h('div', { className: 'me' }, h('div', { className: 'me-cone' }), h('div', { className: 'me-dot' }));
     marker = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' })
       .setLngLat([lastFix.lon, lastFix.lat]).addTo(map);
   }
   marker.setLngLat([lastFix.lon, lastFix.lat]);
   const b = heading();
   marker.setRotation(b ?? 0);
-  marker.getElement().classList.toggle('has-heading', b !== null);
+  if (vehicle === 'dot') marker.getElement().classList.toggle('has-heading', b !== null);
 }
 
 /** zoomIn : seulement à l'activation, pour laisser l'utilisateur dézoomer ensuite. */

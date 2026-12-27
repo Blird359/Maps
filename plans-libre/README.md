@@ -67,6 +67,7 @@ Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
 | [IGN Espagne / PNOA](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf) | CC-BY 4.0 | Attribution obligatoire sur la carte |
 | [Photon (komoot)](https://github.com/komoot/photon) | Serveur de démonstration | Usage raisonnable, sinon blocage ; héberger le sien pour du trafic |
 | [Overpass API](https://overpass-api.de) | Base de démonstration publique ; données OpenStreetMap (ODbL) | Requête limitée à 60 m autour des fiches consultées (description, site web, téléphone, horaires) ; héberger la sienne pour un usage soutenu. Pas de notes ni avis : absents d'OpenStreetMap |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Photos libre de droits (CC) de l'API Wikimedia | Recherche par nom du lieu ; auteur et licence affichés avec chaque photo, lien vers la page du fichier |
 | [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
 
 Pour un site public fréquenté, héberger Valhalla et Photon soi-même.
@@ -88,7 +89,8 @@ d'entrées, pas en octets ; le cache est vidé si le quota du navigateur est att
 Points, dossiers et réglages restent dans le navigateur. Les fournisseurs reçoivent ce qui
 est nécessaire à leur service (et l'adresse IP) : tuiles de la zone affichée, texte cherché
 avec le centre de la vue arrondi, départ et arrivée d'un itinéraire, coordonnées des fiches
-lieux consultées pour leur enrichissement via Overpass.
+lieux consultées pour leur enrichissement via Overpass et leur nom envoyé à Wikimedia Commons
+pour la recherche de photos.
 
 Effacer les données du site dans le navigateur efface aussi les points : exporter de temps
 en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stockage.

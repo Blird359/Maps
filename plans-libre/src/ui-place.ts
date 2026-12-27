@@ -5,6 +5,7 @@ import { map } from './map';
 import { newFolder, saveFolder } from './store';
 import { folders, refreshPlaces } from './places';
 import { fetchPlaceInfo, type PlaceInfo } from './place-info';
+import { fetchPhotos } from './photos';
 import { setDeparture, showDirections } from './ui-route';
 
 export interface Place { lon: number; lat: number; name: string; detail?: string }
@@ -31,14 +32,29 @@ function infoRows(info: PlaceInfo): Node[] {
   return rows;
 }
 
-/** Complète la fiche avec les tags OSM du lieu ; ignoré si une autre fiche a pris le relais. */
+/** La fiche est-elle encore celle de ce lieu ? */
+const isCurrentPlace = (place: Place) => {
+  const panel = $('panel');
+  return !panel.hidden && panel.querySelector('h2')?.textContent === place.name;
+};
+
+/** Complète la fiche avec les tags OSM et les photos Commons ; ignoré si une autre fiche a pris le relais. */
 async function enrich(place: Place) {
   if (!place.name || place.name === 'Point sur la carte') return;
   const info = await fetchPlaceInfo(place.lon, place.lat, place.name);
-  const panel = $('panel');
-  if (!info || panel.hidden || panel.querySelector('h2')?.textContent !== place.name) return;
-  const rows = infoRows(info);
-  if (rows.length) panel.append(h('h3', { textContent: 'Infos du lieu' }), ...rows);
+  if (info && isCurrentPlace(place)) {
+    const rows = infoRows(info);
+    if (rows.length) $('panel').append(h('h3', { textContent: 'Infos du lieu' }), ...rows);
+  }
+  const photos = await fetchPhotos(place.name);
+  if (!photos.length || !isCurrentPlace(place)) return;
+  $('panel').append(
+    h('h3', { textContent: 'Photos · Wikimedia Commons' }),
+    h('div', { className: 'photo-grid' }, ...photos.map((p) =>
+      h('a', { className: 'photo', href: p.url, target: '_blank', rel: 'noopener noreferrer' },
+        h('img', { src: p.thumb, alt: `${place.name} — ${p.credit}`, loading: 'lazy' }),
+        h('span', { className: 'muted', textContent: `${p.credit}${p.license ? ` · ${p.license}` : ''}` })))),
+  );
 }
 
 export function showPlace(place: Place, remove?: () => void) {
