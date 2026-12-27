@@ -24,8 +24,8 @@ export const THEME_STYLES: readonly ThemeStyleDef[] = [
   {
     id: 'moderne', label: 'Moderne',
     description: 'interface épurée et accents francs',
-    preview: { bg: '#f9f8f6', fg: '#1c1d1f', accent: '#1667d9' },
-    themeColor: { light: '#f9f8f6', dark: '#1c1f25' },
+    preview: { bg: '#f3f6fb', fg: '#17233c', accent: '#2764eb' },
+    themeColor: { light: '#f3f6fb', dark: '#101827' },
   },
   {
     id: 'windows', label: 'Windows',

@@ -5,6 +5,7 @@ import { MAX_BYTES, parseFile, type PlaceFeature } from './importers';
 import { FORMATS, saveFile } from './exporters';
 import { fit, folders, refreshPlaces } from './places';
 import { showPlace } from './ui-place';
+import { icon } from './ui-icons';
 
 async function importFiles(files: File[]) {
   for (const file of files) {
@@ -37,11 +38,11 @@ export function showFolders() {
   });
   openPanel('Mes points', [
     h('div', { className: 'row' },
-      h('label', { className: 'file' }, 'Importer GPX, KML, CSV', input),
-      h('button', { textContent: 'Nouveau dossier', onclick: async () => {
+      h('label', { className: 'file' }, icon('upload'), h('span', { textContent: 'Importer GPX, KML, CSV' }), input),
+      h('button', { onclick: async () => {
         const name = prompt('Nom du dossier')?.trim();
         if (name) { await saveFolder(newFolder(name)); await refreshPlaces(); showFolders(); }
-      } })),
+      } }, icon('plus'), h('span', { textContent: 'Nouveau dossier' }))),
     folders.length ? h('ul', { className: 'list' }, ...list)
       : h('p', { className: 'muted', textContent: 'Aucun dossier. Vos points restent uniquement sur cet appareil.' }),
   ]);
@@ -51,23 +52,22 @@ function showFolder(id: string) {
   const folder = folders.find((f) => f.id === id);
   if (!folder) return showFolders();
   const exports = (Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map((ext) => h('button', {
-    textContent: ext === 'geojson' ? 'GeoJSON' : ext.toUpperCase(),
     onclick: () => saveFile(`${folder.name.replace(/[^\p{L}\p{N} ._-]+/gu, '_')}.${ext}`, FORMATS[ext].build(folder.features), FORMATS[ext].mime),
-  }));
+  }, icon('download'), h('span', { textContent: ext === 'geojson' ? 'GeoJSON' : ext.toUpperCase() })));
   const items = folder.features.slice(0, 500).map((f, i) =>
     h('li', {}, h('button', { className: 'item', textContent: f.properties.name, onclick: () => openFeature(folder, i) })));
   openPanel(folder.name, [
     h('div', { className: 'row' },
-      h('button', { textContent: '‹ Dossiers', onclick: showFolders }),
-      h('button', { textContent: 'Voir sur la carte', onclick: () => { fit(folder.features); closePanel(); } }),
-      h('button', { textContent: 'Renommer', onclick: async () => {
+      h('button', { onclick: showFolders }, icon('arrowLeft'), h('span', { textContent: 'Dossiers' })),
+      h('button', { onclick: () => { fit(folder.features); closePanel(); } }, icon('map'), h('span', { textContent: 'Voir sur la carte' })),
+      h('button', { onclick: async () => {
         const name = prompt('Nouveau nom', folder.name)?.trim();
         if (name) { await saveFolder({ ...folder, name }); await refreshPlaces(); showFolder(id); }
-      } }),
-      h('button', { className: 'danger', textContent: 'Supprimer', onclick: async () => {
+      } }, icon('edit'), h('span', { textContent: 'Renommer' })),
+      h('button', { className: 'danger', onclick: async () => {
         if (!confirm(`Supprimer « ${folder.name} » et ses ${folder.features.length} élément(s) ?`)) return;
         await deleteFolder(id); await refreshPlaces(); showFolders();
-      } })),
+      } }, icon('trash'), h('span', { textContent: 'Supprimer' }))),
     h('h3', { textContent: 'Exporter' }), h('div', { className: 'row' }, ...exports),
     h('ul', { className: 'list' }, ...items),
     folder.features.length > 500 && h('p', { className: 'muted', textContent: 'Liste limitée aux 500 premiers ; tous sont sur la carte.' }),

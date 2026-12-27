@@ -5,6 +5,7 @@ import { coveredBy, map, overlayState, setBasemap, setHillshade, setOverlay, sta
 import { openPanel } from './panel';
 import { deleteZone, listZones, type ZoneData } from './store';
 import { downloadZone, evictZone } from './offline-route';
+import { icon } from './ui-icons';
 
 export async function showLayers() {
   const chips = BASEMAPS.map((b) => h('button', {
@@ -35,7 +36,7 @@ export async function showLayers() {
 
   let zones: ZoneData[] = [];
   try { zones = await listZones(); } catch { /* stockage indisponible */ }
-  const download = h('button', { textContent: 'Télécharger la zone affichée' });
+  const download = h('button', { className: 'primary' }, icon('download'), h('span', { textContent: 'Télécharger la zone affichée' }));
   let busy = false;
   download.onclick = async () => {
     if (busy) return;
@@ -55,13 +56,16 @@ export async function showLayers() {
       download.disabled = false;
     }
   };
-  const zoneItems = zones.map((z) => h('li', {}, h('div', { className: 'option' },
-    h('span', { textContent: `${z.name} · ${z.ways.length} routes` }),
-    h('button', { className: 'danger', textContent: 'Supprimer', onclick: async () => {
-      await deleteZone(z.id);
-      evictZone(z.id);
-      await showLayers();
-    } }))));
+  const zoneItems = zones.map((z) => h('li', {},
+    h('div', { className: 'option' },
+      h('span', { textContent: `${z.name} · ${z.ways.length} routes` }),
+      h('button', { className: 'danger', onclick: async () => {
+        await deleteZone(z.id);
+        evictZone(z.id);
+        await showLayers();
+      } }, icon('trash'), h('span', { textContent: 'Supprimer' })),
+    ),
+  ));
 
   map.on('moveend', refresh);
   openPanel('Fonds et couches', [

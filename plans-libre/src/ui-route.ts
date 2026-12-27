@@ -10,6 +10,10 @@ import { fit } from './places';
 import { maneuverIcon, maneuverIconSvg, type ManeuverIcon } from './maneuver';
 import { computeOfflineRoute } from './offline-route';
 import type { Place } from './ui-place';
+import { icon as uiIcon } from './ui-icons';
+import { sync3dButton } from './ui-controls';
+
+const MODE_ICONS = { pedestrian: 'walk', bicycle: 'bike', auto: 'car' } as const;
 
 let route: Route | null = null;
 let controller: AbortController | null = null;
@@ -47,13 +51,13 @@ export function showDirections(destination: Place) {
   let mode = settings.get<Mode>('mode', 'pedestrian');
   let from: LonLat | null = origin;
   const summary = h('p', { role: 'status', textContent: 'Recherche de votre position…' });
-  const start = h('button', { className: 'primary', textContent: 'Démarrer', hidden: true, onclick: () => startGuidance(destination, mode) });
-  const chips = MODES.map((m) => h('button', { textContent: m.label, 'aria-pressed': String(m.id === mode), onclick: () => {
+  const start = h('button', { className: 'primary', hidden: true, onclick: () => startGuidance(destination, mode) }, uiIcon('navigation'), h('span', { textContent: 'Démarrer' }));
+  const chips = MODES.map((m) => h('button', { 'aria-pressed': String(m.id === mode), onclick: () => {
     mode = m.id;
     settings.set('mode', mode);
     chips.forEach((c, i) => c.setAttribute('aria-pressed', String(MODES[i]!.id === mode)));
     void compute();
-  } }));
+  } }, uiIcon(MODE_ICONS[m.id]), h('span', { textContent: m.label })));
   const server = h('input', { type: 'url', value: settings.get('valhalla', ''), placeholder: DEFAULT_VALHALLA_URL, 'aria-label': 'Adresse du serveur Valhalla' });
   server.onchange = () => {
     const value = server.value.trim();
@@ -125,16 +129,11 @@ function startGuidance(destination: Place, mode: Mode) {
   setVehicleKind(mode === 'auto' ? 'car' : 'dot');
   lastInstruction = '';
   renderGuide({ main: 'Guidage', instruction: `vers ${destination.name}`, info: '', icon: 'straight', state: 'nav' });
-  if (!state.is3d) { set3d(true); syncButton3d(); }
+  if (!state.is3d) { set3d(true); sync3dButton(); }
   follow('compass');
   void keepAwake('guidage', true);
   if (lastFix) update(lastFix);
 }
-
-const syncButton3d = () => {
-  $('btn-3d').textContent = state.is3d ? '2D' : '3D';
-  $('btn-3d').setAttribute('aria-pressed', String(state.is3d));
-};
 
 function stopGuidance() {
   session = null;
@@ -145,7 +144,7 @@ function stopGuidance() {
   document.body.classList.remove('guiding');
   void keepAwake('guidage', false);
   set3d(was3d);
-  syncButton3d();
+  sync3dButton();
 }
 
 interface GuideView { main: string; instruction: string; info: string; icon: ManeuverIcon; state: 'nav' | 'warn' | 'arrived' }
@@ -162,9 +161,9 @@ function renderGuide({ main, instruction, info, icon, state }: GuideView) {
         h('div', { className: 'instr', textContent: instruction }))),
     ...(info ? [h('div', { className: 'muted guide-info', textContent: info })] : []),
     h('div', { className: 'row' },
-      h('span', {},
-        h('button', { textContent: 'Recentrer', onclick: () => follow('compass') }), ' ',
-        h('button', { className: 'danger', textContent: 'Quitter', onclick: stopGuidance }))),
+      h('span', { className: 'row' },
+        h('button', { onclick: () => follow('compass') }, uiIcon('locate'), h('span', { textContent: 'Recentrer' })),
+        h('button', { className: 'danger', onclick: stopGuidance }, uiIcon('close'), h('span', { textContent: 'Quitter' })))),
   );
 }
 

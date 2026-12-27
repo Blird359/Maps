@@ -1,6 +1,6 @@
 import './style.css';
 import { $, toast } from './dom';
-import { ICONS } from './icons';
+import { ICONS, type IconName } from './icons';
 import { createMap, map, set3d, state } from './map';
 import { bindFollowInterrupt, cycleFollow, onModeChange } from './location';
 import { initPwa } from './pwa';
@@ -10,15 +10,27 @@ import { showLayers } from './ui-layers';
 import { showFolders } from './ui-places';
 import { initSearch } from './ui-search';
 import { initRouting } from './ui-route';
-import { initTheme } from './theme';
+import { getTheme, initTheme, resolveMode, setThemeMode } from './theme';
 import { showSettings } from './ui-settings';
+import { sync3dButton } from './ui-controls';
 
 initTheme();
 initPwa();
-$('btn-layers').innerHTML = ICONS.layers; // constantes internes uniquement
-$('btn-locate').innerHTML = ICONS.locate;
-$('btn-places').innerHTML = ICONS.places;
-$('btn-settings').innerHTML = ICONS.settings;
+
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
+  const name = el.dataset.icon as IconName;
+  if (name in ICONS) el.innerHTML = ICONS[name];
+});
+
+const syncThemeButton = () => {
+  const dark = resolveMode(getTheme().mode) === 'dark';
+  const icon = $('theme-icon');
+  icon.innerHTML = dark ? ICONS.sun : ICONS.moon;
+  icon.dataset.icon = dark ? 'sun' : 'moon';
+  $('btn-theme').setAttribute('aria-label', 'Changer de thème');
+  $('btn-theme').title = dark ? 'Activer le mode clair' : 'Activer le mode sombre';
+};
+syncThemeButton();
 
 try {
   createMap('map');
@@ -35,20 +47,25 @@ initRouting();
 $('btn-layers').onclick = showLayers;
 $('btn-places').onclick = showFolders;
 $('btn-settings').onclick = showSettings;
-
-const b3d = $('btn-3d');
-b3d.onclick = () => {
+$('btn-3d').onclick = () => {
   set3d(!state.is3d);
-  b3d.textContent = state.is3d ? '2D' : '3D';
-  b3d.setAttribute('aria-pressed', String(state.is3d));
+  sync3dButton();
+};
+$('btn-north').onclick = () => map.easeTo({ bearing: 0, duration: 350 });
+$('btn-theme').onclick = () => {
+  setThemeMode(resolveMode(getTheme().mode) === 'dark' ? 'light' : 'dark');
+  syncThemeButton();
 };
 $('btn-locate').onclick = cycleFollow;
-onModeChange((m) => ($('btn-locate').dataset.mode = m));
+onModeChange((mode) => {
+  const button = $('btn-locate');
+  button.dataset.mode = mode;
+  button.setAttribute('aria-label', mode === 'off' ? 'Ma position' : mode === 'follow' ? 'Suivre ma position' : 'Suivre ma position avec le cap');
+});
+sync3dButton();
 
-// Accès pour les tests de bout en bout.
 (window as unknown as { __map: unknown }).__map = map;
 
-// Les attributions restent toujours au-dessus du panneau, quelle que soit sa hauteur.
 new ResizeObserver(([entry]) => {
   const height = entry!.target.getBoundingClientRect().height + 10;
   document.documentElement.style.setProperty('--sheet-h', `${height}px`);

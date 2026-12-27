@@ -1,0 +1,7 @@
+Sedan — Kenney Car Kit
+Created/distributed by Kenney (https://www.kenney.nl)
+Source: https://kenney.nl/assets/car-kit
+License: Creative Commons Zero (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The texture is embedded in sedan.glb for offline use.

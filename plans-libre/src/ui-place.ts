@@ -7,6 +7,7 @@ import { folders, refreshPlaces } from './places';
 import { fetchPlaceInfo, type PlaceInfo } from './place-info';
 import { fetchPhotos } from './photos';
 import { setDeparture, showDirections } from './ui-route';
+import { icon } from './ui-icons';
 
 export interface Place { lon: number; lat: number; name: string; detail?: string }
 
@@ -23,8 +24,8 @@ async function save(place: Place, folderId: string) {
 
 function infoRows(info: PlaceInfo): Node[] {
   const rows: Node[] = [];
-  if (info.website) rows.push(h('p', {}, h('a', { href: info.website, target: '_blank', rel: 'noopener noreferrer', textContent: 'Site web ↗' })));
-  if (info.phone) rows.push(h('p', {}, h('a', { href: `tel:${info.phone.replace(/[^\d+]/g, '')}`, textContent: info.phone })));
+  if (info.website) rows.push(h('p', {}, h('a', { href: info.website, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), h('span', { textContent: 'Site web' }))));
+  if (info.phone) rows.push(h('p', {}, h('a', { href: `tel:${info.phone.replace(/[^\d+]/g, '')}` }, icon('phone'), h('span', { textContent: info.phone }))));
   if (info.openingHours) rows.push(h('p', { className: 'muted', textContent: `Horaires : ${info.openingHours}` }));
   if (info.cuisine) rows.push(h('p', { className: 'muted', textContent: `Cuisine : ${info.cuisine}` }));
   if (info.address) rows.push(h('p', { className: 'muted', textContent: info.address }));
@@ -64,11 +65,11 @@ export function showPlace(place: Place, remove?: () => void) {
     place.detail ? h('p', { className: 'muted', textContent: place.detail }) : null,
     h('p', { className: 'muted', textContent: `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}` }),
     h('div', { className: 'row' },
-      h('button', { className: 'primary', textContent: 'Itinéraire', onclick: () => showDirections(place) }),
-      h('button', { textContent: 'Partir d’ici', onclick: () => setDeparture(place) }),
+      h('button', { className: 'primary', onclick: () => showDirections(place) }, icon('route'), h('span', { textContent: 'Itinéraire' })),
+      h('button', { onclick: () => setDeparture(place) }, icon('navigation'), h('span', { textContent: 'Partir d’ici' })),
       remove
-        ? h('button', { className: 'danger', textContent: 'Retirer du dossier', onclick: remove })
-        : h('button', { textContent: 'Enregistrer', onclick: () => void save(place, select.value) }),
+        ? h('button', { className: 'danger', onclick: remove }, icon('trash'), h('span', { textContent: 'Retirer du dossier' }))
+        : h('button', { onclick: () => void save(place, select.value) }, icon('save'), h('span', { textContent: 'Enregistrer' })),
       !remove && select),
   ], () => { marker?.remove(); marker = null; });
   marker = new Marker({ color: '#e5484d' }).setLngLat([place.lon, place.lat]).addTo(map);

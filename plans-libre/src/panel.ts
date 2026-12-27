@@ -1,16 +1,18 @@
 import { $, h } from './dom';
+import { ICONS } from './icons';
 
 let onClose: (() => void) | null = null;
 
-/** Contenu du panneau du bas (colonne de gauche sur grand écran). */
 export function openPanel(title: string, content: (Node | null | false)[], closed?: () => void) {
   onClose?.();
   onClose = closed ?? null;
   const panel = $('panel');
-  const close = h('button', { textContent: '✕', 'aria-label': 'Fermer', onclick: closePanel });
-  panel.replaceChildren(h('div', { className: 'head' }, h('h2', { textContent: title }), close), ...content.filter((c): c is Node => !!c));
+  const close = h('button', { className: 'icon-button', 'aria-label': 'Fermer', innerHTML: ICONS.close, onclick: closePanel });
+  const heading = h('div', {}, h('span', { className: 'panel-kicker', textContent: 'PLANS LIBRE' }), h('h2', { textContent: title }));
+  panel.replaceChildren(h('div', { className: 'head' }, heading, close), ...content.filter((c): c is Node => !!c));
   panel.hidden = false;
   panel.scrollTop = 0;
+  $('sheet').classList.add('has-panel');
 }
 
 export function closePanel() {
@@ -18,4 +20,5 @@ export function closePanel() {
   onClose = null;
   $('panel').hidden = true;
   $('panel').replaceChildren();
+  $('sheet').classList.remove('has-panel');
 }

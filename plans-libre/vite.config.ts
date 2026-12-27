@@ -24,7 +24,7 @@ export default defineConfig({
         id: './', name: 'Plans libre', short_name: 'Plans', lang: 'fr',
         description: 'Carte 3D, couches IGN, points GPX/KML/CSV et itinéraires. Sans compte ni pistage.',
         start_url: './', scope: './', display: 'standalone', orientation: 'any',
-        theme_color: '#f5f4f0', background_color: '#f5f4f0', categories: ['navigation', 'travel'],
+        theme_color: '#f3f6fb', background_color: '#f3f6fb', categories: ['navigation', 'travel'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg}', 'icons/*.png'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg}', 'icons/*.png', 'models/**/*.glb'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         runtimeCaching: [

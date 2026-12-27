@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { loadCarModel, renderCar } from './car-3d';
 
 const CAR_SVG = `<svg viewBox="0 0 44 72" aria-hidden="true">`
   + `<g fill="#16181d">`
@@ -11,9 +12,22 @@ const CAR_SVG = `<svg viewBox="0 0 44 72" aria-hidden="true">`
   + `<circle cx="14" cy="8" r="2.4" fill="#fff8d0"/><circle cx="30" cy="8" r="2.4" fill="#fff8d0"/>`
   + `</svg>`;
 
-/** Voiture vue du dessus pour le guidage en voiture ; elle suit le cap comme le point de position. */
 export function createCarElement(): HTMLElement {
   const el = h('div', { className: 'me car' });
-  el.innerHTML = CAR_SVG; // constante interne uniquement
+  const fallback = h('div', { className: 'car-fallback', innerHTML: CAR_SVG });
+  const canvas = h('canvas', { className: 'car-3d', width: 192, height: 192, 'aria-hidden': 'true' });
+  el.append(fallback, canvas);
+  const mount = async () => {
+    if (typeof WebGLRenderingContext === 'undefined' || typeof fetch === 'undefined') return;
+    let gl: WebGLRenderingContext | null = null;
+    try { gl = canvas.getContext('webgl', { alpha: true, antialias: true }); } catch { return; }
+    if (!gl) return;
+    try {
+      const model = await loadCarModel(new URL('./models/car/sedan.glb', document.baseURI).href);
+      await renderCar(canvas, model, gl);
+      el.classList.add('has-3d-model');
+    } catch {}
+  };
+  void mount();
   return el;
 }

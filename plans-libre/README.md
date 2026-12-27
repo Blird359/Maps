@@ -74,6 +74,11 @@ Pour un site public fréquenté, héberger Valhalla et Photon soi-même.
 
 Bibliothèques : MapLibre GL JS (BSD-3), @tmcw/togeojson (BSD-2), Papa Parse (MIT),
 idb (ISC), @mapbox/polyline (BSD-3), Turf (MIT), Workbox / vite-plugin-pwa (MIT).
+
+Le marqueur de guidage utilise le modèle `sedan.glb` du **Kenney Car Kit**, créé par
+Kenney (https://www.kenney.nl), sous licence CC0 1.0. La texture est embarquée dans
+le modèle et le fichier est également disponible hors connexion. Voir
+`public/models/car/README.md` et `public/models/car/LICENSE.txt`.
 [cartes](https://github.com/cartesapp/cartes) et
 [open-cairn](https://github.com/Plonk42/open-cairn) (AGPL) ont été consultés ;
 aucun code n'en a été copié.
@@ -107,7 +112,7 @@ en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stocka
 - Hors connexion : « Télécharger la zone affichée » dans Fonds et couches (routes OSM
   via Overpass, stockées sur l'appareil), puis cochez « Itinéraire hors connexion »
   dans l'itinéraire — automatique si vous êtes hors ligne. En voiture, un marqueur
-  voiture suit le cap pendant le guidage.
+  voiture 3D suit le cap pendant le guidage.
 
 ## Limites connues
 
