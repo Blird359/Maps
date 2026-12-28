@@ -17,6 +17,8 @@ import type { Place } from '../place';
 import { icon, type IconName } from './icons';
 import { button, dialog, iconButton, row } from './kit';
 import { openSheet, sheetPadding } from './sheet';
+import { criteriaSection } from './criteria';
+import { parkAt } from './car';
 import { back, push } from './nav-stack';
 import { haptic } from './haptics';
 
@@ -31,13 +33,18 @@ async function saveTo(place: Place, name: string) {
   // Domicile et Travail ne désignent qu'un seul lieu.
   const single = name === 'Domicile' || name === 'Travail';
   await saveFolder({ ...folder, features: single ? [feature] : [...folder.features, feature] });
+  // Un lieu ne peut pas être à la fois « À essayer » et « Déjà fait ».
+  const other = name === 'Déjà fait' ? 'À essayer' : name === 'À essayer' ? 'Déjà fait' : null;
+  const old = folders.find((f) => f.name === other);
+  if (old) await saveFolder({ ...old, features: old.features.filter((f) => !(f.properties.name === place.name
+    && f.geometry.type === 'Point' && distance(f.geometry.coordinates as [number, number], [place.lon, place.lat]) < 30)) });
   await refreshPlaces();
   haptic('success');
   toast(`Enregistré dans « ${name} ».`);
 }
 
 function chooseList(place: Place) {
-  const names = [...new Set(['Favoris', 'Domicile', 'Travail', ...folders.map((f) => f.name)])];
+  const names = [...new Set(['Favoris', 'À essayer', 'Déjà fait', 'Domicile', 'Travail', ...folders.map((f) => f.name)])];
   const d = dialog('Enregistrer dans', ...names.map((n) =>
     row(n === 'Domicile' ? 'home' : n === 'Travail' ? 'work' : 'bookmark', n, null, () => { d.close(); void saveTo(place, n); })),
     row('plus', 'Nouvelle liste…', null, () => {
@@ -119,7 +126,8 @@ export function showPlace(place: Place, remove?: () => void) {
       remove ? button('Retirer', remove, { icon: 'trash' }) : button('Enregistrer', () => chooseList(place), { icon: 'bookmark' }),
       ...(info?.phone && safePhone(info.phone) ? [h('a', { className: 'btn', href: `tel:${info.phone.replace(/[^\d+]/g, '')}` }, icon('phone'), h('span', { textContent: 'Appeler' }))] : []),
       ...(safeWebsite(info?.website) ? [h('a', { className: 'btn', href: info!.website!, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), h('span', { textContent: 'Site' }))] : []),
-      button('Partager', () => void share(place), { icon: 'share' }));
+      button('Partager', () => void share(place), { icon: 'share' }),
+      ...(place.name === 'Repère placé' ? [button('Voiture ici', () => parkAt(place.lon, place.lat), { icon: 'car' })] : []));
     const coords = `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
     overview.replaceChildren(
       ...(place.detail && !info?.address ? [row('pin', place.detail, null)] : []),
@@ -144,8 +152,12 @@ export function showPlace(place: Place, remove?: () => void) {
 
   const tabs = [['Aperçu', overview], ['Avis', reviewsPanel]] as const;
   const tabButtons = tabs.map(([label, panel], i) => h('button', { type: 'button', textContent: label, role: 'tab', 'aria-selected': String(i === 0),
-    onclick: () => { tabs.forEach(([, p], j) => { p.hidden = p !== panel; tabButtons[j]!.setAttribute('aria-selected', String(p === panel)); }); haptic('tap'); } }));
+    onclick: () => { criteria.hidden = panel !== overview; tabs.forEach(([, p], j) => { p.hidden = p !== panel; tabButtons[j]!.setAttribute('aria-selected', String(p === panel)); }); haptic('tap'); } }));
   if (!prefs.reviews) tabButtons[1]!.hidden = true;
+
+  const criteria = h('div', {});
+  // Les critères n'ont de sens que pour un lieu où l'on entre ou s'assoit.
+  const checkable = () => ['restaurant', 'cafe', 'bar', 'fastfood', 'hotel', 'courses', 'boulangerie', 'pharmacie', 'visiter', 'parc', 'toilettes', 'boutiques', 'vetements', 'chaussures', 'coiffeur', 'banque', 'hopital'].includes(place.category ?? '') || !!place.osm?.tags.amenity;
 
   let loaded = false;
   const enrich = async () => {
@@ -153,7 +165,7 @@ export function showPlace(place: Place, remove?: () => void) {
     loaded = true;
     if (prefs.details && !place.tags) {
       const extra = await fetchPlaceInfo(place.lon, place.lat, place.name);
-      if (extra) { info = extra; renderHeader(); }
+      if (extra) { info = extra; place.osm ??= extra.osm; renderHeader(); if (checkable()) criteria.replaceChildren(criteriaSection(place)); }
     }
     let images: { src: string; alt: string; href: string }[] = [];
     const addImages = (list: typeof images) => {
@@ -173,7 +185,8 @@ export function showPlace(place: Place, remove?: () => void) {
     name: 'place',
     show: () => {
       renderHeader();
-      openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), overview, reviewsPanel],
+      criteria.replaceChildren(...(checkable() ? [criteriaSection(place)] : []));
+      openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), criteria, overview, reviewsPanel],
         { snap: 'half', peek: 200, header: h('div', { className: 'place-head' }, h('div', {}, title, rating, meta), iconButton('close', 'Fermer', back, 'round')) });
       marker?.remove();
       // Lieu connu : son icône grandit. Adresse ou repère sans icône : épingle rouge.

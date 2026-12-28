@@ -32,8 +32,20 @@ export function tilesFor(bbox: BBox): Tile[] {
 
 export function estimate(bbox: BBox) {
   const tiles = countTiles(bbox);
-  const bytes = tiles * AVERAGE_TILE;
+  const terrain = tiles <= MAX_TILES ? demTilesFor(bbox).length : 0;
+  const bytes = tiles * AVERAGE_TILE + terrain * DEM_BYTES;
   return { tiles, bytes, ok: tiles <= MAX_TILES && bytes <= MAX_BYTES };
 }
 
+/** Tuiles de relief (niveaux 8 à 12) couvrant la zone. */
+export function demTilesFor([w, s, e, n]: BBox): Tile[] {
+  const out: Tile[] = [];
+  for (let z = 8; z <= 12; z++)
+    for (let x = tx(w, z); x <= tx(e, z); x++)
+      for (let y = ty(n, z); y <= ty(s, z); y++) out.push({ z, x, y });
+  return out;
+}
+export const DEM_BYTES = 150 * 1024; // estimation grossière d'une tuile de relief
+
+export const demKey = (z: number, x: number, y: number) => `/__offline__/dem/${z}/${x}/${y}`;
 export const tileKey = (z: number | string, x: number | string, y: number | string) => `/__offline__/tile/${z}/${x}/${y}`;

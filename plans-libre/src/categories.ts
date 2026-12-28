@@ -26,6 +26,10 @@ export const GLYPHS: Record<string, string> = {
   scissors: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 8l12 10M8 16 20 6',
   wc: 'M8 4h.01M16 4h.01M8 8v13M5 9h6l1 6H4zM16 8v13M13 9h6v6h-6z',
   bag: 'M5 8h14l1 13H4zM9 10V6a3 3 0 0 1 6 0v4',
+  drop: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z',
+  bench: 'M4 11h16M4 15h16M6 11V6h12v5M6 15v5M18 15v5',
+  heart: 'M12 20C4 14 3 10 5 7s5-2 7 1c2-3 5-4 7-1s1 7-7 13zM12 9v5M9.5 11.5h5',
+  hut: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6',
   dot: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
 };
 
@@ -49,6 +53,10 @@ export const CATEGORIES: Category[] = [
   c('parc', 'Parcs', '#2e7d32', 'tree', 'leisure=park leisure=playground', 'jardin,parc,aire de jeux'),
   c('coiffeur', 'Coiffeurs', '#b0466b', 'scissors', 'shop=hairdresser', 'coiffeur,coiffure,barbier'),
   c('toilettes', 'Toilettes', '#3b7ea1', 'wc', 'amenity=toilets', 'wc,toilettes'),
+  c('eau', 'Fontaines', '#0277bd', 'drop', 'amenity=drinking_water', 'eau,eau potable,point d’eau,boire'),
+  c('banc', 'Bancs', '#6d4c41', 'bench', 'amenity=bench', 'banc,s’asseoir'),
+  c('defibrillateur', 'Défibrillateurs', '#c62828', 'heart', 'emergency=defibrillator', 'défibrillateur,dae'),
+  c('refuge', 'Refuges', '#558b2f', 'hut', 'tourism=alpine_hut tourism=wilderness_hut', 'refuge,cabane'),
   c('boutiques', 'Boutiques', '#1967d2', 'bag', 'shop=mall shop=department_store', 'centre commercial,magasin,shopping'),
 ];
 

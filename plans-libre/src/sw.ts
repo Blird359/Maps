@@ -41,6 +41,16 @@ registerRoute(/^https:\/\/tiles\.(openfreemap\.org\/(planet$|fonts\/)|mapterhorn
   catch (e) { const hit = await offline(args.url.href); if (hit) return hit; throw e; }
 });
 
-registerRoute(/^https:\/\/tiles\.mapterhorn\.com\//, bounded('terrain', 150));
+const terrain = bounded('terrain', 150);
+registerRoute(/^https:\/\/tiles\.mapterhorn\.com\//, async (args) => {
+  try { return await terrain.handle(args); }
+  catch (e) {
+    const m = /\/(\d+)\/(\d+)\/(\d+)\.webp$/.exec(args.url.pathname);
+    const hit = m && await offline(`/__offline__/dem/${m[1]}/${m[2]}/${m[3]}`);
+    if (hit) return hit;
+    throw e;
+  }
+});
+registerRoute(/^https:\/\/tile\.waymarkedtrails\.org\//, bounded('waymarked', 300));
 registerRoute(/^https:\/\/data\.geopf\.fr\/wmts/, bounded('ign-fr', 600));
 registerRoute(/^https:\/\/www\.ign\.es\/wmts/, bounded('ign-es', 600));

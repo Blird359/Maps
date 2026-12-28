@@ -53,6 +53,7 @@ export async function mockProviders(context) {
         ? json(route, { tilejson: '3.0.0', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], maxzoom: 12 })
         : send(route, fixture('dem.png'), 'image/png');
     }
+    if (url.host === 'tile.waymarkedtrails.org') return send(route, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4XmNgYGBgAAAABQABGWkDzwAAAABJRU5ErkJggg==', 'base64'), 'image/png');
     if (url.host === 'data.geopf.fr') return send(route, fixture('ign-photo.png'), 'image/png');
     if (url.host === 'www.ign.es') return send(route, fixture('pnoa.png'), 'image/png');
     if (url.host === 'photon.komoot.io') {
@@ -62,6 +63,9 @@ export async function mockProviders(context) {
     }
     if (url.host === 'overpass-api.de') {
       const q = new URLSearchParams(route.request().postData()).get('data');
+      if (q.includes('"route"')) return json(route, { elements: [{ type: 'relation', id: 9, tags: { name: 'Sendero de Anaga', ref: 'PR-TF 2' }, members: [
+        { type: 'way', ref: 90, geometry: [{ lat: 28.4636, lon: -16.2518 }, { lat: 28.4660, lon: -16.2500 }, { lat: 28.4690, lon: -16.2510 }] }] },
+        { type: 'way', id: 90, tags: { sac_scale: 'mountain_hiking' } }] });
       if (q.includes('highway')) return json(route, { elements: [{ id: 1, tags: { highway: 'residential' }, geometry: [{ lat: 28.4636, lon: -16.2518 }, { lat: 28.4646, lon: -16.2508 }] }] });
       const at = (i) => ({ type: 'node', id: i, lat: 28.4636 + [8, -12, 5, -6][i] * 1e-4, lon: -16.2518 + [-9, 6, 13, -3][i] * 1e-4 });
       return json(route, { elements: ['La Cazuela', 'El Aguarde', 'Bodeguita Canaria', 'Mesón Castellano'].map((name, i) => (
@@ -88,7 +92,10 @@ function encode6(coords) {
   return out;
 }
 
-export function mockRoute([from, to]) {
+export function mockRoute(locations) {
+  const from = locations[0];
+  // Boucle : le point le plus éloigné sert de sommet.
+  const to = locations.length > 2 && locations.at(-1).lat === from.lat ? locations[2] : locations.at(-1);
   const corner = [from.lon, to.lat];
   const shape = [[from.lon, from.lat], corner, [to.lon, to.lat]];
   return { trip: { status: 0, summary: { length: 0.62, time: 450 }, legs: [{ shape: encode6(shape), maneuvers: [

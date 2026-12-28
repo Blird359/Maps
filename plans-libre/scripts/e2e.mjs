@@ -168,6 +168,153 @@ await run('petit iPhone et ordinateur', { device: 'iPhone SE' }, async ({ page, 
   await shot(page, '16-bureau');
 });
 
+await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + '#15/28.4650/-16.2515');
+  await settle(page, 2000);
+  await page.locator('#categories').getByRole('button', { name: 'Randonnée' }).click();
+  await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
+  await page.getByRole('button', { name: /Sendero de Anaga/ }).click();
+  await page.getByText(/Altitude :/).waitFor({ timeout: 15_000 });
+  assert.match(await page.locator('#sheet').innerText(), /T2[^]*Coucher du soleil/);
+  await settle(page);
+  await shot(page, '20-sentier');
+  assert.ok(await page.evaluate(() => ['trail', 'slopes', 'contours', 'waymarked'].every((l) => window.__map.getLayer(l))), 'couches de rando');
+  await page.getByRole('button', { name: 'Suivre' }).click();
+  await page.getByText(/restants/).first().waitFor();
+  await settle(page);
+  await shot(page, '21-suivi');
+  for (const d of [30, 31, 32, 33, 34, 35]) {
+    await context.setGeolocation({ latitude: 28.4640, longitude: -16.2518 + d * 1e-4, accuracy: 6 });
+    await settle(page, 1100);
+  }
+  await page.getByText(/Hors du tracé/).first().waitFor({ timeout: 8000 });
+  await shot(page, '22-ecart');
+  await page.getByRole('button', { name: 'Affichage sombre et économe' }).click();
+  await shot(page, '23-econome');
+  await page.locator('#eco').click();
+  await page.getByRole('button', { name: 'Sécurité et coordonnées' }).click();
+  await settle(page, 800);
+  await shot(page, '24-securite');
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await settle(page);
+  assert.equal(await page.isVisible('#guide'), false);
+});
+
+await run('filtres précis et réponse sur place', {}, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
+  await page.locator('.result').first().waitFor();
+  await page.getByRole('button', { name: 'Terrasse' }).click();
+  assert.match(await page.locator('#sheet').innerText(), /0 Oui · 4 à vérifier/);
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  const terrace = page.getByRole('group', { name: 'Il y a une terrasse ?' });
+  await terrace.getByRole('button', { name: 'Oui' }).dispatchEvent('click');
+  assert.match(await page.locator('.criteria').innerText(), /Votre réponse : Oui/);
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await shot(page, '25-criteres');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByText(/1 Oui · 3 à vérifier/).waitFor();
+  await settle(page);
+  await shot(page, '26-filtre');
+});
+
+await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.click('#btn-locate');
+  await settle(page, 1500);
+  const chips = page.locator('#categories');
+  await chips.getByRole('button', { name: 'Ma voiture' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Mémoriser ma place' }).click();
+  await page.getByText(/Garée depuis/).waitFor();
+  await page.getByRole('textbox', { name: 'Note' }).fill('Niveau -2');
+  await page.locator('.dialog input[type=file]').setInputFiles('tests/fixtures/dem.png');
+  await page.locator('.car-photo:visible').waitFor();
+  await shot(page, '27-voiture');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  assert.equal(await page.locator('.car-pin').count(), 1);
+  await chips.getByRole('button', { name: 'Restaurants' }).dispatchEvent('click');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.getByText(/Ouvert à votre arrivée/).waitFor();
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Arrêt' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Boulangeries' }).click();
+  await page.locator('.stops .row').first().waitFor();
+  await settle(page, 6000);
+  await shot(page, '28-arrets');
+  await page.locator('.stops .row').first().click();
+  await page.getByText(/Arrêt : /).waitFor();
+  await page.goto(url + HERE);
+  await page.reload();
+  await settle(page, 2000);
+  await chips.getByRole('button', { name: 'Autour de moi' }).dispatchEvent('click');
+  await shot(page, '29-autour');
+  await page.locator('.dialog').getByRole('button', { name: 'Fontaines' }).click();
+  await page.locator('.result').first().waitFor();
+});
+
+await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.click('#btn-locate');
+  await settle(page, 1500);
+  const chips = page.locator('#categories');
+  await chips.getByRole('button', { name: 'Restaurants' }).dispatchEvent('click');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('button', { name: 'À essayer' }).click();
+  await settle(page);
+  assert.ok(await page.evaluate(() => window.__map.hasImage('list-todo') && !!window.__map.getLayer('places-marked')), 'icône de liste');
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.locator('#route-top').getByRole('button', { name: 'À pied' }).click();
+  await page.getByText(/Arrivée vers/).waitFor();
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Profil d’altitude' }).dispatchEvent('click');
+  await page.getByText(/Altitude :/).waitFor({ timeout: 15_000 });
+  await shot(page, '30-profil');
+  await page.reload();
+  await settle(page, 2000);
+  await chips.getByRole('button', { name: 'Randonnée' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Balade' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Proposer une boucle' }).click();
+  await page.getByRole('heading', { name: /Boucle à pied/ }).waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, '31-balade');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Carnet' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Enregistrer un trajet' }).click();
+  for (const d of [1, 2, 3]) {
+    await context.setGeolocation({ latitude: 28.4636 + d * 2e-4, longitude: -16.2518, accuracy: 6 });
+    await settle(page, 1200);
+  }
+  await page.getByRole('button', { name: /Arrêter le trajet/ }).click();
+  await page.getByRole('button', { name: 'Carnet' }).dispatchEvent('click');
+  await page.getByText(/Trajet du/).first().waitFor();
+  await shot(page, '32-carnet');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.goto(url + HERE);
+  await page.reload();
+  await settle(page, 2500);
+  await page.click('#btn-layers');
+  await page.getByRole('switch', { name: 'Soleil et ombres' }).dispatchEvent('click');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.shadow-bar input').fill('600');
+  await settle(page, 1500);
+  await shot(page, '33-ombres');
+  assert.ok(await page.evaluate(async () => (await window.__map.getSource('shadows').getData()).features.length > 0), 'ombres calculées');
+});
+
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);

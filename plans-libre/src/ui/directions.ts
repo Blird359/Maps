@@ -8,11 +8,19 @@ import { computeOfflineRoute } from '../offline-route';
 import { createTracker } from '../guidance';
 import { maneuverIcon, maneuverIconSvg } from '../maneuver';
 import { prefs, setPref } from '../prefs';
-import type { LngLat } from '../geo';
+import { distance, type LngLat } from '../geo';
+import { arrivalNote } from '../daily/arrival';
+import { climb, resample } from '../hike/stats';
+import { elevations } from '../hike/dem';
+import { profileChart } from './profile';
+import { shareText } from './safety';
+import { findStops, refineStops, STOP_KINDS, type Stop } from '../daily/stops';
+import { fetchPlaceInfo } from '../place-info';
+import { CATEGORIES } from '../categories';
 import nearestPointOnLine from '@turf/nearest-point-on-line';
 import { lineString, point } from '@turf/helpers';
 import type { Place } from '../place';
-import { button, iconButton, toggle, dialog } from './kit';
+import { button, iconButton, toggle, dialog, row } from './kit';
 import { openSheet, closeSheet, sheetPadding } from './sheet';
 import { back, current, push, reset } from './nav-stack';
 import { openSearch } from './search';
@@ -61,10 +69,13 @@ const fitRoute = () => {
 const arrival = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const options = () => ({ avoidTolls: prefs.avoidTolls, avoidHighways: prefs.avoidHighways, avoidFerries: prefs.avoidFerries });
 
-export function showDirections(destination: Place, startNow = false) {
+export function showDirections(destination: Place, startNow = false, forced?: Mode) {
   let from: End = 'me';
   let to: End = destination;
-  let mode = settings.get<Mode>('mode', 'auto');
+  let mode = forced ?? settings.get<Mode>('mode', 'auto');
+  let stop: Place | null = null;
+  let stopMarker: Marker | null = null;
+  let hours: { place: Place; value?: string } | null = null;
   let controller: AbortController | null = null;
   let message = '';
   let pendingStart = startNow;
@@ -93,9 +104,14 @@ export function showDirections(destination: Place, startNow = false) {
     const canGo = from === 'me' && !!r;
     openSheet(r ? [
       h('p', { className: 'muted', textContent: `Arrivée vers ${arrival(r.seconds)}${chosen ? '' : ' · itinéraire recommandé'}${routes.length > 1 ? ` · ${routes.length - 1} autre(s) en gris` : ''}` }),
+      arrivalLine(r.seconds),
+      stop ? h('p', { className: 'muted' }, `Arrêt : ${stop.name} `, button('Retirer', () => { stop = null; void compute(); }, { icon: 'close' })) : null,
       h('div', { className: 'chips' },
         canGo ? button('Démarrer', () => start(), { icon: 'navigation', kind: 'primary' }) : button('Aperçu seulement', () => toast('Choisissez « Votre position » comme départ pour être guidé.'), { icon: 'info' }),
+        prefs.routeSearch ? button('Arrêt', chooseStop, { icon: 'plus' }) : null,
+        button('Partager l’heure', () => void shareText(`J’arrive à ${label(to)} vers ${arrival(r.seconds)}.`), { icon: 'share' }),
         button('Options', routeOptions, { icon: 'settings' })),
+      mode === 'auto' ? null : elevationBlock(r),
       h('h3', { textContent: 'Étapes' }),
       ...r.maneuvers.map((m) => h('div', { className: 'step' }, h('span', { className: 'icon', innerHTML: maneuverIconSvg(maneuverIcon(m.instruction)) }), h('span', { textContent: m.instruction }))),
     ] : [h('p', { className: 'muted pad', role: 'status', textContent: message })], {
@@ -104,6 +120,65 @@ export function showDirections(destination: Place, startNow = false) {
         ? [h('span', { className: 'duration', textContent: formatDuration(r.seconds) }), h('span', { className: 'muted', textContent: ` (${formatDistance(r.meters, prefs.units)})` })]
         : [h('span', { textContent: loading ? 'Calcul…' : 'Itinéraire' })]))),
     });
+  };
+
+  let profile: { route: Route; box: HTMLElement } | null = null;
+  const elevationBlock = (r: Route) => {
+    if (profile?.route === r) return profile.box;
+    const box = h('div', {});
+    const show = async () => {
+      box.replaceChildren(h('p', { className: 'muted pad', textContent: 'Calcul du profil…' }));
+      const points = resample(r.coords, 40, 600);
+      const eles = await elevations(points.map((p) => p.at)).catch(() => points.map(() => null));
+      const samples = points.map((p, i) => ({ ...p, ele: eles[i]! }));
+      const c = samples.some((s) => s.ele !== null) ? climb(eles) : null;
+      box.replaceChildren(profileChart(samples), ...(c ? [h('p', { className: 'muted pad', textContent: `Montée ${c.up} m · descente ${c.down} m (estimation d’après le relief).` })] : []));
+    };
+    box.append(button('Profil d’altitude', () => void show(), { icon: 'walk' }));
+    profile = { route: r, box };
+    return box;
+  };
+
+  /** Horaires de la destination, lus une fois ; rien pour un simple point. */
+  const arrivalLine = (seconds: number) => {
+    if (to === 'me' || to.name === 'Repère placé' || to.name === 'Ma voiture') return null;
+    const place = to;
+    const known = place.tags?.opening_hours ?? place.osm?.tags.opening_hours;
+    if (!known && hours?.place !== place) {
+      hours = { place };
+      if (prefs.details && !place.tags && place.category) void fetchPlaceInfo(place.lon, place.lat, place.name).then((info) => {
+        if (info?.openingHours && hours?.place === place) { hours.value = info.openingHours; if (current() === 'directions') render(); }
+      });
+    }
+    const value = known ?? hours?.value;
+    // Sans horaires, on ne le signale que pour un commerce ou un lieu public.
+    if (!value && !place.category) return null;
+    const note = arrivalNote(value, seconds);
+    return h('p', { className: `arrival ${note.level}`, role: 'status', textContent: note.text });
+  };
+
+  const chooseStop = () => {
+    const controller = new AbortController();
+    const list = h('div', { className: 'stops' });
+    const load = async (kind: string) => {
+      const r = route(), a = resolve(from), b = resolve(to);
+      if (!r || !a || !b) return;
+      const say = (text: string) => list.replaceChildren(h('p', { className: 'muted pad', role: 'status', textContent: text }));
+      const show = (stops: Stop[]) => list.replaceChildren(...stops.map((s) => row('pin', s.place.name,
+        `+${formatDuration(s.extra)}${s.exact ? '' : ' (estimation)'} · à ${formatDistance(s.along, prefs.units)} du départ`,
+        () => { controller.abort(); d.close(); stop = s.place; void compute(); })));
+      say('Recherche le long du trajet…');
+      try {
+        const stops = await findStops(kind, r, controller.signal);
+        if (!stops.length) return say('Aucun lieu trouvé près du trajet.');
+        show(stops);
+        const refined = await refineStops(stops, a, b, r, options(), controller.signal);
+        if (!controller.signal.aborted) show(refined);
+      } catch (e) { if (!controller.signal.aborted) say((e as Error).message); }
+    };
+    const d = dialog('Arrêt sur le trajet',
+      h('div', { className: 'chips' }, ...STOP_KINDS.map((id) => button(CATEGORIES.find((c) => c.id === id)!.label, () => void load(id)))),
+      list);
   };
 
   const choose = (which: 'from' | 'to') => openSearch({
@@ -130,6 +205,8 @@ export function showDirections(destination: Place, startNow = false) {
     routes = [];
     chosen = 0;
     draw();
+    stopMarker?.remove();
+    stopMarker = stop ? new Marker({ color: '#f9ab00' }).setLngLat([stop.lon, stop.lat]).addTo(map) : null;
     const a = resolve(from), b = resolve(to);
     if (!a || !b) {
       loading = false;
@@ -142,13 +219,15 @@ export function showDirections(destination: Place, startNow = false) {
     try {
       let result: Route[] | null = null;
       if (navigator.onLine) {
-        try { result = await fetchRoutes(a, b, mode, { ...options(), alternates: 2 }, signal); }
+        try { result = await fetchRoutes(a, b, mode, { ...options(), ...(stop ? { via: [stop] } : { alternates: 2 }) }, signal); }
         catch (e) {
           if ((e as Error).name === 'AbortError') return;
           // Serveur injoignable : on tente une zone téléchargée avant d'abandonner.
+          if (stop) throw e; // le calcul hors ligne ne gère pas les arrêts
           try { result = [await computeOfflineRoute(a, b, mode)]; } catch { throw e; }
         }
-      } else result = [await computeOfflineRoute(a, b, mode)];
+      } else if (stop) throw new Error('Un arrêt demande une connexion.');
+      else result = [await computeOfflineRoute(a, b, mode)];
       if (signal.aborted || current() !== 'directions') return;
       routes = result;
       loading = false;
@@ -164,7 +243,7 @@ export function showDirections(destination: Place, startNow = false) {
     }
   };
 
-  const start = () => { if (route() && to !== 'me') startGuidance(to, mode); };
+  const start = () => { if (route() && to !== 'me') startGuidance(to, mode, stop); };
 
   const pickAlternative = (e: MapMouseEvent) => {
     const hit = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: map.getLayer('route') ? ['route'] : [] })[0];
@@ -187,6 +266,8 @@ export function showDirections(destination: Place, startNow = false) {
       loading = false;
       map.off('click', pickAlternative);
       marker?.remove();
+      stopMarker?.remove();
+      stopMarker = null;
       $('route-top').hidden = true;
       clearRoutes();
     },
@@ -196,7 +277,7 @@ export function showDirections(destination: Place, startNow = false) {
 // ---------- Guidage ----------
 
 let active: (() => void) | null = null;
-interface Session { destination: Place; mode: Mode; track: ReturnType<typeof createTracker>; offCount: number; rerouting: boolean; lastReroute: number; was3d: boolean; spoken: string; arrived: boolean }
+interface Session { destination: Place; mode: Mode; track: ReturnType<typeof createTracker>; offCount: number; rerouting: boolean; lastReroute: number; was3d: boolean; spoken: string; arrived: boolean; stop: Place | null }
 let session: Session | null = null;
 
 function speak(text: string) {
@@ -217,7 +298,7 @@ const snapper = (coords: LngLat[]) => {
   };
 };
 
-function startGuidance(destination: Place, mode: Mode) {
+function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
   const r = route()!;
   const kept = [r];
   push({
@@ -228,7 +309,7 @@ function startGuidance(destination: Place, mode: Mode) {
       chosen = 0;
       draw();
       closeSheet();
-      session = { destination, mode, track: createTracker(r), offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false };
+      session = { destination, mode, track: createTracker(r), offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false, stop };
       setDriving(mode === 'auto', snapper(r.coords));
       if (prefs.navPitch && !is3d) set3d(true, false);
       $('guide').hidden = false;
@@ -285,6 +366,8 @@ function renderGuide(progress?: ReturnType<ReturnType<typeof createTracker>>) {
 function update(fix: Fix) {
   const s = session;
   if (!s || s.arrived) return;
+  // Une fois l'arrêt atteint, un recalcul ne doit plus y repasser.
+  if (s.stop && distance([fix.lon, fix.lat], [s.stop.lon, s.stop.lat]) < 60) s.stop = null;
   const p = s.track([fix.lon, fix.lat]);
   if (p.arrived) {
     s.arrived = true;
@@ -316,7 +399,7 @@ async function reroute(fix: Fix) {
   s.lastReroute = Date.now();
   try {
     const next = navigator.onLine
-      ? (await fetchRoutes(fix, s.destination, s.mode, options()))[0]!
+      ? (await fetchRoutes(fix, s.destination, s.mode, { ...options(), ...(s.stop ? { via: [s.stop] } : {}) }))[0]!
       : await computeOfflineRoute(fix, s.destination, s.mode);
     if (session !== s) return;
     routes.splice(0, routes.length, next);

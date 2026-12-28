@@ -2,7 +2,10 @@ import './style.css';
 import { $, h, toast } from './dom';
 import { initAppearance, prefs, setPref } from './prefs';
 import { createMap, map, set3d, is3d, on3d, satelliteAvailable } from './map';
-import { cycleFollow, initLocation, onModeChange } from './location';
+import { cycleFollow, initLocation, lastFix, onModeChange, startWatching } from './location';
+import { drawCar, showCar } from './ui/car';
+import { initShadows, shadowsOn, toggleShadows } from './ui/shadows';
+import { initTrips } from './ui/trips';
 import { initPwa } from './pwa';
 import { folders, initPlaces } from './places';
 import { initPoiLayer } from './poi-layer';
@@ -20,6 +23,11 @@ import { openFeature, showSaved } from './ui/saved';
 import { initOffline, showOffline } from './ui/offline';
 import { showSettings } from './ui/settings';
 import { haptic } from './ui/haptics';
+import { resumeUpload } from './ui/criteria';
+import { initHikeLayers } from './hike/layers';
+import { initTrailMap } from './ui/trail-map';
+import { initFollow } from './ui/follow';
+import { showHike } from './ui/hike';
 
 initAppearance();
 initPwa();
@@ -38,6 +46,11 @@ initPlaces();
 initDirections();
 initOffline();
 initLocation();
+initHikeLayers();
+initTrailMap();
+initFollow();
+initShadows();
+initTrips();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -48,9 +61,23 @@ $('search-open').onclick = () => openSearch();
 $('btn-settings').onclick = () => showSettings();
 const chip = (id: string) => CATEGORIES.find((c) => c.id === id)!;
 $('categories').replaceChildren(
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showHike(); } }, icon('walk'), h('span', { textContent: 'Randonnée' })),
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showAround(); } }, icon('pin'), h('span', { textContent: 'Autour de moi' })),
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showCar(); } }, icon('car'), h('span', { textContent: 'Ma voiture' })),
   ...['restaurant', 'courses', 'parking', 'carburant', 'chaussures', 'cafe', 'pharmacie', 'hotel'].map((id) =>
     h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showResults(chip(id)); } }, catBadge(chip(id)), h('span', { textContent: chip(id).label }))),
   h('button', { type: 'button', className: 'chip', onclick: () => openSearch() }, icon('more'), h('span', { textContent: 'Plus' })));
+
+/** Services utiles autour de soi. */
+function showAround() {
+  const d = dialog('Autour de moi', h('div', { className: 'cat-grid' }, ...['eau', 'toilettes', 'banc', 'defibrillateur', 'recharge', 'refuge'].map((id) =>
+    h('button', { type: 'button', onclick: () => {
+      d.close();
+      if (lastFix) map.jumpTo({ center: [lastFix.lon, lastFix.lat], zoom: Math.max(14, map.getZoom()) });
+      showResults(chip(id));
+    } }, catBadge(chip(id)), h('span', { textContent: chip(id).label })))));
+  startWatching();
+}
 
 // Barre d'onglets.
 function tab(name: string) {
@@ -65,6 +92,8 @@ document.querySelectorAll<HTMLButtonElement>('#tabbar button').forEach((b) => (b
   void reset().then(() => { tab(name); TABS[name]!(); });
 }));
 tab('explore');
+resumeUpload();
+drawCar();
 
 // Boutons flottants.
 $('btn-locate').onclick = () => { haptic(); cycleFollow(); };
@@ -93,11 +122,12 @@ $('btn-layers').onclick = () => {
     toggle('Vue satellite', prefs.satellite, (v) => { setPref('satellite', v); if (v && !satelliteAvailable()) toast('Photos aériennes disponibles en France et en Espagne.'); }),
     toggle('Relief', prefs.hillshade, (v) => setPref('hillshade', v)),
     toggle('Vue 3D', is3d, (v) => set3d(v)),
+    toggle('Soleil et ombres', shadowsOn(), toggleShadows),
     segmented('Lieux affichés', [['aucun', 'Aucun'], ['peu', 'Peu'], ['beaucoup', 'Beaucoup']], prefs.poi, (v) => setPref('poi', v)));
 };
 
 // Toucher la carte : lieu, point enregistré ; appui long : repère.
-const free = () => ['home', 'place', 'saved', 'results'].includes(current());
+const free = () => ['home', 'place', 'saved', 'results', 'hike'].includes(current());
 map.on('click', (e) => {
   if (!free() || Date.now() - pressed < 800) return;
   const { x, y } = e.point;

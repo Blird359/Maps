@@ -15,35 +15,43 @@ import { current, back, push } from './nav-stack';
 import { showPlace } from './place';
 import { catBadge } from './search';
 import { haptic } from './haptics';
+import { CRITERIA, rank } from '../filters/criteria';
+import { evaluate } from '../filters/answers';
 
 export function showResults(cat: Category) {
   let places: Place[] = [];
   let markers: Marker[] = [];
   let controller: AbortController | null = null;
   let openOnly = false;
+  const wanted = new Set<string>();
   let message = 'Recherche…';
   let searched = false;
   const again = $('search-area');
 
   const origin = (): LngLat => (lastFix && map.getBounds().contains([lastFix.lon, lastFix.lat]) ? [lastFix.lon, lastFix.lat] : map.getCenter().toArray());
   const visible = () => (openOnly ? places.filter((p) => openState(p.tags?.opening_hours)?.open) : places);
+  const sorted = () => rank(visible(), (p) => CRITERIA.filter((c) => wanted.has(c.id)).map((c) => evaluate(p, c).state.state));
 
   const render = (fit: boolean) => {
     markers.forEach((m) => m.remove());
-    const list = visible();
+    const groups = sorted();
+    const grey = new Set(wanted.size ? groups.unknown : []);
+    const list = wanted.size ? [...groups.yes, ...groups.unknown] : visible();
     const from = origin();
     markers = list.map((p) => {
-      const el = h('button', { type: 'button', className: 'result-pin', 'aria-label': p.name, onclick: (e: Event) => { e.stopPropagation(); showPlace(p); } }, catBadge(cat));
+      const el = h('button', { type: 'button', className: `result-pin${grey.has(p) ? ' grey' : ''}`, 'aria-label': p.name, onclick: (e: Event) => { e.stopPropagation(); showPlace(p); } }, catBadge(cat));
       return new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
     });
     const filter = h('button', { type: 'button', className: 'chip', textContent: 'Ouvert maintenant', 'aria-pressed': String(openOnly),
       onclick: () => { openOnly = !openOnly; haptic('tap'); render(false); } });
     openSheet([
-      h('div', { className: 'chips' }, filter),
+      h('div', { className: 'chips scroll-x' }, filter, ...CRITERIA.map((c) => h('button', { type: 'button', className: 'chip', textContent: c.label, 'aria-pressed': String(wanted.has(c.id)),
+        onclick: () => { if (!wanted.delete(c.id)) wanted.add(c.id); haptic('tap'); render(false); } }))),
+      wanted.size ? h('p', { className: 'muted pad', role: 'status', textContent: `${groups.yes.length} Oui · ${groups.unknown.length} à vérifier (en gris)${groups.no.length ? ` · ${groups.no.length} Non masqué(s)` : ''}. Source : OpenStreetMap et vos réponses.` }) : null,
       list.length ? null : h('p', { className: 'muted pad', role: 'status', textContent: message || 'Aucun lieu ne correspond ici. Déplacez la carte puis relancez.' }),
       ...list.map((p) => {
         const state = openState(p.tags?.opening_hours);
-        return h('button', { type: 'button', className: 'result', onclick: () => showPlace(p) },
+        return h('button', { type: 'button', className: `result${grey.has(p) ? ' grey' : ''}`, onclick: () => showPlace(p) },
           h('span', { className: 'row-title', textContent: p.name }),
           h('span', { className: 'muted', textContent: [formatDistance(distance(from, [p.lon, p.lat]), prefs.units), p.detail, p.tags?.cuisine?.replace(/[;_]/g, ' ')].filter(Boolean).join(' · ') }),
           state ? h('span', { className: `status ${state.open ? 'open' : 'closed'}`, textContent: state.label }) : null);
