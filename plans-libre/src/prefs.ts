@@ -11,6 +11,8 @@ export interface Prefs {
   buildings3d: boolean;
   hillshade: boolean;
   satellite: boolean;
+  transit: boolean;
+  globe: boolean;
   poi: 'aucun' | 'peu' | 'beaucoup';
   scaleBar: boolean;
   zoomButtons: boolean;
@@ -50,7 +52,7 @@ export interface Prefs {
 export const DEFAULTS: Prefs = {
   theme: 'auto', mapStyle: 'auto', accent: 'bleu', uiScale: 'normal', labelScale: 'normal',
   animations: true, haptics: true,
-  buildings3d: true, hillshade: false, satellite: false, poi: 'beaucoup', scaleBar: false, zoomButtons: false, rotate: true,
+  buildings3d: true, hillshade: false, satellite: false, transit: false, globe: true, poi: 'beaucoup', scaleBar: false, zoomButtons: false, rotate: true,
   accuracyCircle: true, smoothing: true, prediction: true, compass: true, keepAwake: true,
   voice: true, units: 'km', avoidTolls: false, avoidHighways: false, avoidFerries: false,
   vehicle: 'voiture', alwaysCar: false, carColor: 'modele', carSize: 'normal', autoZoom: true, navPitch: true,

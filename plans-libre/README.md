@@ -131,6 +131,14 @@ pas intégré.
 - Bouton position : suivi, puis suivi orienté selon le cap.
 - Onglet « Hors ligne » → « Sélectionner une zone » → dessiner le rectangle → Télécharger.
 
+## Fonds de carte et gestes
+
+Le bouton des couches propose **Explorer**, **Satellite** (France et Espagne), **Transports** (trains,
+métro, tramway et arrêts connus du fond de carte, sans le tracé des lignes de bus) et **Manuel**
+pour tout régler. En dézoomant, la Terre est un globe. Sous le zoom 13, la voiture 3D laisse place
+à un point. Gestes : deux doigts vers le haut pour la 3D, tirer un panneau ou une fenêtre vers le bas
+pour fermer ; la liste complète est dans Réglages → Gestes. Aucune nouvelle requête vers un tiers.
+
 ## À essayer
 
 - **Randonnée** : puce « Randonnée » → « Chercher les sentiers ici » → un sentier → « Suivre ».
@@ -141,7 +149,7 @@ pas intégré.
 - **Autour de moi** : fontaines, toilettes, bancs, défibrillateurs, bornes, refuges.
 - **Listes** : « Enregistrer » → « À essayer » ou « Déjà fait ».
 - **Balade et carnet** : dans le panneau Randonnée.
-- **Soleil et ombres** : bouton des couches, puis le curseur d'heure (zoomer sur une rue).
+- **Soleil et ombres** : bouton des couches, « Manuel » → « Soleil et ombres » et le curseur d'heure (zoomer sur une rue).
 
 ## Limites connues
 

@@ -99,6 +99,13 @@ export function initSheet() {
     if (!dragging) return;
     dragging = false;
     sheet.style.transition = '';
+    // Tiré nettement sous son cran le plus bas : on ferme.
+    const close = sheet.querySelector<HTMLButtonElement>('#sheet-header [aria-label="Fermer"]');
+    if (close && sheet.offsetHeight - at < height('peek') - 60) {
+      haptic('snap');
+      setSnap('peek');
+      return close.click();
+    }
     const visible = sheet.offsetHeight - (at + velocity * 180);
     const order: Snap[] = ['peek', 'half', 'full'];
     const best = order.reduce((a, b) => (Math.abs(height(b) - visible) < Math.abs(height(a) - visible) ? b : a));
