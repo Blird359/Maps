@@ -82,7 +82,7 @@ export function openFeature(folderId: string, index: number) {
   })();
   if (feature.geometry.type === 'Point') {
     const [lon, lat] = feature.geometry.coordinates as [number, number];
-    showPlace({ lon, lat, name: feature.properties.name, detail: feature.properties.description ?? folder.name }, remove);
+    showPlace({ lon, lat, name: feature.properties.name, detail: feature.properties.description ?? folder.name, spot: 'saved' }, remove);
   } else fit([feature]);
 }
 

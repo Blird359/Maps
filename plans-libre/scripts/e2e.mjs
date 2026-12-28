@@ -37,6 +37,8 @@ await run('accueil, catégories, fiche, avis', {}, async ({ page, url }) => {
   await page.locator('.rating b').waitFor();
   assert.equal(await page.locator('.rating b').innerText(), '4,5');
   await settle(page);
+  assert.ok(await page.evaluate(() => !!window.__map.getLayer('selected')), 'le point choisi est agrandi');
+  assert.equal(await page.locator('.maplibregl-marker svg').count(), 0, 'pas d’épingle par-dessus');
   await shot(page, '03-fiche');
   await page.getByRole('tab', { name: 'Avis' }).click();
   assert.match(await page.locator('#sheet').innerText(), /papas arrugadas/);
@@ -109,6 +111,7 @@ await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url })
   await shot(page, '08-guidage');
   await page.getByRole('button', { name: 'Quitter' }).click();
   await settle(page, 1000);
+  assert.equal(await page.evaluate(async () => (await window.__map.getSource('route').getData()).features.length), 0, 'plus de trait bleu');
   assert.ok(await page.isVisible('#search-open'));
   assert.equal(await page.isVisible('#guide'), false);
 });

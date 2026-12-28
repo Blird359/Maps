@@ -1,21 +1,21 @@
 /** Icônes rondes colorées (dessinées sur place) pour les lieux de la carte et les résultats. */
 import { CATEGORIES, GLYPHS } from './categories';
-import { map, onStyle, applyLayers } from './map';
+import { map, onStyle, applyLayers, styleReady } from './map';
 import { PALETTES } from './map-style';
 import { prefs, resolveMapStyle } from './prefs';
 
-function draw(color: string, glyph: string, size = 56): ImageData | null {
+function draw(color: string, glyph: string, size = 56, scale = 1): ImageData | null {
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
   const g = canvas.getContext('2d');
   if (!g) return null;
   g.beginPath();
-  g.arc(size / 2, size / 2, size / 2 - 3, 0, 7);
+  g.arc(size / 2, size / 2, size / 2 - 3 * scale, 0, 7);
   g.fillStyle = color;
   g.shadowColor = '#0006';
-  g.shadowBlur = 3;
+  g.shadowBlur = 3 * scale;
   g.fill();
   g.shadowBlur = 0;
-  g.lineWidth = 3;
+  g.lineWidth = 3 * scale;
   g.strokeStyle = '#fff';
   g.stroke();
   const s = size * 0.56 / 24;
@@ -34,6 +34,50 @@ function ensureImages() {
   }
   const other = draw('#78849a', 'dot', 40);
   if (other && !map.hasImage('cat-other')) map.addImage('cat-other', other, { pixelRatio: 2 });
+}
+
+// ---------- Lieu sélectionné : son icône grandit ----------
+
+export interface Selection { lon: number; lat: number; name: string; category?: string; saved?: boolean }
+let selected: Selection | null = null;
+let frame = 0;
+
+function removeSelection() {
+  cancelAnimationFrame(frame);
+  if (map.getLayer('selected')) map.removeLayer('selected');
+  if (map.getSource('selected')) map.removeSource('selected');
+}
+
+function drawSelection(animate: boolean) {
+  removeSelection();
+  if (!selected) return;
+  const cat = CATEGORIES.find((c) => c.id === selected!.category);
+  const image = `sel-${cat?.id ?? (selected.saved ? 'saved' : 'other')}`;
+  const img = draw(cat?.color ?? (selected.saved ? '#f9ab00' : '#78849a'), cat?.glyph ?? 'dot', 112, 2);
+  if (img && !map.hasImage(image)) map.addImage(image, img, { pixelRatio: 2 });
+  const p = PALETTES[resolveMapStyle()];
+  map.addSource('selected', { type: 'geojson', data: { type: 'Feature', properties: { name: selected.name },
+    geometry: { type: 'Point', coordinates: [selected.lon, selected.lat] } } });
+  // Au-dessus de tout : la collision masque la petite icône et son nom en dessous.
+  map.addLayer({ id: 'selected', type: 'symbol', source: 'selected',
+    layout: { 'icon-image': image, 'icon-size': animate ? 0.5 : 1, 'icon-allow-overlap': true, 'text-allow-overlap': true,
+      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 2.3], 'text-max-width': 10 },
+    paint: { 'text-color': p.poiText, 'text-halo-color': p.halo, 'text-halo-width': 2 } });
+  if (!animate) return;
+  const start = performance.now();
+  const grow = (now: number) => {
+    if (!map.getLayer('selected')) return;
+    const t = Math.min(1, Math.max(0, (now - start) / 260));
+    const back = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; // léger rebond
+    map.setLayoutProperty('selected', 'icon-size', 0.5 + 0.5 * back);
+    if (t < 1) frame = requestAnimationFrame(grow);
+  };
+  frame = requestAnimationFrame(grow);
+}
+
+export function selectPlace(place: Selection | null) {
+  selected = place;
+  if (styleReady()) drawSelection(!!place && prefs.animations);
 }
 
 export function initPoiLayer() {
@@ -58,5 +102,6 @@ export function initPoiLayer() {
       paint: { 'text-color': p.poiText, 'text-halo-color': p.halo, 'text-halo-width': 1.5 },
     });
     applyLayers();
+    queueMicrotask(() => drawSelection(false)); // après les autres couches ajoutées au changement de style
   });
 }

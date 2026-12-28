@@ -9,6 +9,7 @@ import { fetchPhotos } from '../photos';
 import { fetchReviews, type Reviews } from '../reviews';
 import { DAY_NAMES, dayLine, openState, parseHours } from '../opening-hours';
 import { prefs } from '../prefs';
+import { selectPlace } from '../poi-layer';
 import { distance } from '../geo';
 import { lastFix } from '../location';
 import { formatDistance } from '../routing';
@@ -175,10 +176,12 @@ export function showPlace(place: Place, remove?: () => void) {
       openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), overview, reviewsPanel],
         { snap: 'half', peek: 200, header: h('div', { className: 'place-head' }, h('div', {}, title, rating, meta), iconButton('close', 'Fermer', back, 'round')) });
       marker?.remove();
-      marker = new Marker({ color: '#ea4335' }).setLngLat([place.lon, place.lat]).addTo(map);
+      // Lieu connu : son icône grandit. Adresse ou repère sans icône : épingle rouge.
+      if (place.spot || place.category) selectPlace({ lon: place.lon, lat: place.lat, name: place.name, category: place.category, saved: place.spot === 'saved' });
+      else marker = new Marker({ color: '#ea4335' }).setLngLat([place.lon, place.lat]).addTo(map);
       map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), 15.5), offset: centerOffset(), duration: prefs.animations ? 700 : 0 });
       void enrich();
     },
-    hide: () => { marker?.remove(); marker = null; },
+    hide: () => { marker?.remove(); marker = null; selectPlace(null); },
   });
 }

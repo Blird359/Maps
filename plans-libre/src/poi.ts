@@ -2,6 +2,7 @@
 
 export interface PoiFeature {
   sourceLayer?: string;
+  geometry?: { type: string; coordinates?: unknown };
   properties?: { name?: unknown; class?: unknown; subclass?: unknown; brand?: unknown; rank?: unknown };
 }
 
@@ -11,6 +12,8 @@ export interface PoiHit {
   subclass?: string;
   brand?: string;
   rank: number;
+  /** Position exacte de l'icône sur la carte. */
+  at?: [number, number];
 }
 
 /** POI nommé le plus important au point touché (rank OpenMapTiles : 1 = le plus visible). */
@@ -27,6 +30,7 @@ export function bestPoi(features: PoiFeature[]): PoiHit | null {
       subclass: typeof p.subclass === 'string' ? p.subclass : undefined,
       brand: typeof p.brand === 'string' ? p.brand : undefined,
       rank,
+      ...(f.geometry?.type === 'Point' ? { at: f.geometry.coordinates as [number, number] } : {}),
     };
   }
   return best;
