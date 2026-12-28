@@ -195,6 +195,7 @@ await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, cont
   await shot(page, '23-econome');
   await page.locator('#eco').click();
   await page.getByRole('button', { name: 'Sécurité et coordonnées' }).click();
+  await settle(page, 800);
   await shot(page, '24-securite');
   await page.getByRole('button', { name: 'Fermer' }).last().click();
   await page.getByRole('button', { name: 'Arrêter' }).click();
@@ -258,6 +259,60 @@ await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async (
   await shot(page, '29-autour');
   await page.locator('.dialog').getByRole('button', { name: 'Fontaines' }).click();
   await page.locator('.result').first().waitFor();
+});
+
+await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.click('#btn-locate');
+  await settle(page, 1500);
+  const chips = page.locator('#categories');
+  await chips.getByRole('button', { name: 'Restaurants' }).dispatchEvent('click');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('button', { name: 'À essayer' }).click();
+  await settle(page);
+  assert.ok(await page.evaluate(() => window.__map.hasImage('list-todo') && !!window.__map.getLayer('places-marked')), 'icône de liste');
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.locator('#route-top').getByRole('button', { name: 'À pied' }).click();
+  await page.getByText(/Arrivée vers/).waitFor();
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Profil d’altitude' }).dispatchEvent('click');
+  await page.getByText(/Altitude :/).waitFor({ timeout: 15_000 });
+  await shot(page, '30-profil');
+  await page.reload();
+  await settle(page, 2000);
+  await chips.getByRole('button', { name: 'Randonnée' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Balade' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Proposer une boucle' }).click();
+  await page.getByRole('heading', { name: /Boucle à pied/ }).waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, '31-balade');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Carnet' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Enregistrer un trajet' }).click();
+  for (const d of [1, 2, 3]) {
+    await context.setGeolocation({ latitude: 28.4636 + d * 2e-4, longitude: -16.2518, accuracy: 6 });
+    await settle(page, 1200);
+  }
+  await page.getByRole('button', { name: /Arrêter le trajet/ }).click();
+  await page.getByRole('button', { name: 'Carnet' }).dispatchEvent('click');
+  await page.getByText(/Trajet du/).first().waitFor();
+  await shot(page, '32-carnet');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.goto(url + HERE);
+  await page.reload();
+  await settle(page, 2500);
+  await page.click('#btn-layers');
+  await page.getByRole('switch', { name: 'Soleil et ombres' }).dispatchEvent('click');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.shadow-bar input').fill('600');
+  await settle(page, 1500);
+  await shot(page, '33-ombres');
+  assert.ok(await page.evaluate(async () => (await window.__map.getSource('shadows').getData()).features.length > 0), 'ombres calculées');
 });
 
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {

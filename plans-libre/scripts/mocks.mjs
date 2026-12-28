@@ -53,7 +53,7 @@ export async function mockProviders(context) {
         ? json(route, { tilejson: '3.0.0', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], maxzoom: 12 })
         : send(route, fixture('dem.png'), 'image/png');
     }
-    if (url.host === 'tile.waymarkedtrails.org') return send(route, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), 'image/png');
+    if (url.host === 'tile.waymarkedtrails.org') return send(route, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4XmNgYGBgAAAABQABGWkDzwAAAABJRU5ErkJggg==', 'base64'), 'image/png');
     if (url.host === 'data.geopf.fr') return send(route, fixture('ign-photo.png'), 'image/png');
     if (url.host === 'www.ign.es') return send(route, fixture('pnoa.png'), 'image/png');
     if (url.host === 'photon.komoot.io') {
@@ -92,7 +92,10 @@ function encode6(coords) {
   return out;
 }
 
-export function mockRoute([from, to]) {
+export function mockRoute(locations) {
+  const from = locations[0];
+  // Boucle : le point le plus éloigné sert de sommet.
+  const to = locations.length > 2 && locations.at(-1).lat === from.lat ? locations[2] : locations.at(-1);
   const corner = [from.lon, to.lat];
   const shape = [[from.lon, from.lat], corner, [to.lon, to.lat]];
   return { trip: { status: 0, summary: { length: 0.62, time: 450 }, legs: [{ shape: encode6(shape), maneuvers: [

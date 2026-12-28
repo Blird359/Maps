@@ -18,6 +18,8 @@ import { drawTrail, fitTrail } from './trail-map';
 import { profileChart } from './profile';
 import { clock, followTrail } from './follow';
 import { showSafety } from './safety';
+import { showLoop } from './loop';
+import { showTrips } from './trips';
 import { lines, showSaved } from './saved';
 
 const head = (title: string) => h('div', { className: 'place-head' }, h('h2', { textContent: title }), iconButton('close', 'Fermer', back, 'round'));
@@ -36,7 +38,9 @@ export function showHike() {
     openSheet([
       h('div', { className: 'chips' },
         button('Chercher les sentiers ici', () => void search(), { icon: 'search', kind: 'primary' }),
-        button('Sécurité', showSafety, { icon: 'shield' })),
+        button('Sécurité', showSafety, { icon: 'shield' }),
+        button('Balade', showLoop, { icon: 'walk' }),
+        button('Carnet', showTrips, { icon: 'history' })),
       message ? h('p', { className: 'muted pad', role: 'status', textContent: message }) : null,
       ...trails.map((t) => row('walk', t.name, [t.ref, formatDistance(t.lines.reduce((s, l) => s + lineLength(l), 0), prefs.units),
         `à ${formatDistance(trailDistance(t, here()), prefs.units)}`].filter(Boolean).join(' · '), () => showTrail(t.name, t.lines, t))),
@@ -81,7 +85,8 @@ export function showHike() {
   });
 }
 
-export function showTrail(name: string, lines: LngLat[][], trail?: Trail) {
+/** `known` remplace l'estimation à pied quand la durée est connue (boucle à vélo, trajet enregistré). */
+export function showTrail(name: string, lines: LngLat[][], trail?: Trail, known?: { label: string; seconds: number }) {
   let samples: Sample[] | null = null;
   const meters = lines.reduce((s, l) => s + lineLength(l), 0);
 
@@ -98,7 +103,8 @@ export function showTrail(name: string, lines: LngLat[][], trail?: Trail) {
         fact('Distance', formatDistance(meters, prefs.units)),
         fact('Montée', c ? `${c.up} m` : unknown),
         fact('Descente', c ? `${c.down} m` : unknown),
-        fact('Durée estimée', c ? formatDuration(hikeSeconds(meters, c.up, c.down)) : unknown),
+        known ? fact(known.label, formatDuration(known.seconds))
+          : fact('Durée estimée', c ? formatDuration(hikeSeconds(meters, c.up, c.down)) : unknown),
         fact('Difficulté', d ? d.label + (d.partial ? ' (partielle)' : '') : 'inconnue'),
         fact('Coucher du soleil', sun ? clock(sun.sunset) : 'inconnu')),
       h('div', { className: 'chips' },
@@ -106,7 +112,7 @@ export function showTrail(name: string, lines: LngLat[][], trail?: Trail) {
         button('Sécurité', showSafety, { icon: 'shield' })),
       samples ? profileChart(samples) : h('p', { className: 'muted pad', textContent: 'Calcul du profil…' }),
       lines.length > 1 ? h('p', { className: 'muted pad', textContent: `Le tracé a ${lines.length} morceaux séparés : dénivelé et profil sont indicatifs.` }) : null,
-      h('p', { className: 'muted pad', textContent: 'Durée sans les pauses (norme DIN 33466). Dénivelés estimés d’après le relief Mapterhorn.' }),
+      h('p', { className: 'muted pad', textContent: `${known ? '' : 'Durée sans les pauses (norme DIN 33466). '}Dénivelés estimés d’après le relief Mapterhorn.` }),
       h('p', { className: 'muted pad', textContent: 'Le suivi fonctionne écran allumé : une application web ne reçoit plus la position quand l’iPhone est verrouillé.' }),
     ], { snap: 'half', peek: 150, header: head(name) });
   };

@@ -2,7 +2,8 @@
 
 PWA de cartes en français, pensée d'abord pour l'iPhone : recherche par catégorie, fiches avec
 avis libres, itinéraires et guidage avec voiture 3D, cartes hors ligne, photos aériennes IGN
-(France et Espagne), points GPX/KML/CSV. Aucun compte, aucun pistage.
+(France et Espagne), points GPX/KML/CSV, randonnée, filtres précis et outils du quotidien.
+Aucun compte obligatoire, aucun pistage.
 
 ## Démarrer
 
@@ -54,6 +55,7 @@ Copier `.env.example` en `.env.local` avant le build.
 | `VITE_VALHALLA_URL` | Serveur d'itinéraires par défaut (modifiable aussi dans l'application) |
 | `VITE_PHOTON_URL` | Serveur de recherche |
 | `VITE_OVERPASS_URL` | API Overpass pour les infos complémentaires des fiches lieux |
+| `VITE_OSM_CLIENT_ID` | Facultatif : application OAuth2 déclarée sur openstreetmap.org (client public, permission « modifier la carte », adresse de retour = celle du site). Sans elle, un lien « Corriger sur openstreetmap.org » remplace l'envoi |
 
 ## Sources et conditions
 
@@ -70,6 +72,15 @@ Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
 | [Wikimedia Commons](https://commons.wikimedia.org) | Photos libre de droits (CC) de l'API Wikimedia | Recherche par nom du lieu ; auteur et licence affichés avec chaque photo, lien vers la page du fichier |
 | [Mangrove](https://mangrove.reviews) | Avis libres (CC BY 4.0) | Lecture seule, sans compte ; format de l'API non vérifié sur le serveur réel |
 | [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
+| [Waymarked Trails](https://hiking.waymarkedtrails.org/help/legal) | Tuiles CC BY-SA 3.0 DE | Usage modéré, pas de téléchargement en masse. Garder l'appli non commerciale ; prévenir le mainteneur avant une diffusion large |
+| [Plan IGN](https://cartes.gouv.fr/) | Données publiques IGN | Le SCAN 25 (carte de rando française) demande une clé : non utilisé |
+| [Carte raster IGN Espagne (MTN)](https://www.ign.es) | CC BY 4.0 | Attribution sur la carte |
+| [API OpenStreetMap](https://wiki.openstreetmap.org/wiki/API_v0.6) | ODbL, compte de l'utilisateur | Envoi manuel et confirmé, une étiquette à la fois |
+
+Non intégrés : **acceslibre** (l'API exige une clé, à demander sur
+acceslibre.beta.gouv.fr ; format et accès navigateur non vérifiés), la **carte d'accessibilité
+de Tenerife** (datos.tenerife.es, CC BY ; champs et accès navigateur non vérifiés) et
+**refuges.info**.
 
 Pour un site public fréquenté, héberger Valhalla et Photon soi-même.
 
@@ -90,7 +101,8 @@ Les tuiles consultées sont gardées 7 jours au plus. « Hors ligne » permet de
 rectangle et de télécharger les tuiles de cette zone (niveaux 0 à 14) : 3 000 tuiles,
 50 Mo et 4 requêtes simultanées au maximum, limites fixées par les
 [conditions d'OpenFreeMap](https://openfreemap.org/tos/). Le calcul d'itinéraire hors
-ligne est une option séparée. Le relief et les photos aériennes ne sont pas inclus.
+ligne est une option séparée. Une zone inclut le relief Mapterhorn (dans les 50 Mo) et les
+sentiers balisés. Les photos aériennes, la couche Waymarked Trails et les cartes IGN ne sont pas incluses.
 
 ## Vie privée
 
@@ -100,7 +112,15 @@ centre de la vue arrondi, zone visible pour une recherche par catégorie (Overpa
 arrivée d'un itinéraire, position et nom d'un lieu consulté (Overpass, Wikimedia Commons,
 Mangrove). Chacun de ces enrichissements se coupe dans Réglages → Confidentialité. Google et
 Tripadvisor ne reçoivent rien tant qu'on ne touche pas leur lien. Leurs notes ne sont pas
-affichées dans l'application. Pour Google, seul le composant Places UI Kit est autorisé sur
+affichées dans l'application.
+
+**Ajouts** : recherche de sentiers (zone cherchée → Overpass) et couche Waymarked Trails (zone
+affichée) ; cartes IGN, seulement si activées ; arrêts sur le trajet, eau et refuges (tracé ou
+position → Overpass, à la demande) ; envoi à OpenStreetMap (après connexion et confirmation).
+Chacun se coupe dans Réglages → Confidentialité, sauf les cartes IGN, éteintes par défaut dans le
+panneau Randonnée. Balade et profil d'altitude utilisent le serveur d'itinéraires et le relief
+déjà cités. Place de la voiture et photo, réponses sur les lieux, carnet de trajets et listes
+restent sur l'appareil. Pour Google, seul le composant Places UI Kit est autorisé sur
 une carte autre que la sienne (clé d'API et compte de facturation nécessaires) ; il n'est
 pas intégré.
 
@@ -111,7 +131,27 @@ pas intégré.
 - Bouton position : suivi, puis suivi orienté selon le cap.
 - Onglet « Hors ligne » → « Sélectionner une zone » → dessiner le rectangle → Télécharger.
 
+## À essayer
+
+- **Randonnée** : puce « Randonnée » → « Chercher les sentiers ici » → un sentier → « Suivre ».
+  Activer « Pentes raides » en montagne. Télécharger la zone, puis passer en mode avion.
+- **Filtres** : « Restaurants » → « Terrasse » ; ouvrir un lieu en gris et répondre à la question.
+- **Voiture** : « Ma voiture » → note et photo. Sous terre : appui long → « Voiture ici ».
+- **Itinéraire** : avertissement de fermeture, « Arrêt », « Partager l'heure », profil à pied ou à vélo.
+- **Autour de moi** : fontaines, toilettes, bancs, défibrillateurs, bornes, refuges.
+- **Listes** : « Enregistrer » → « À essayer » ou « Déjà fait ».
+- **Balade et carnet** : dans le panneau Randonnée.
+- **Soleil et ombres** : bouton des couches, puis le curseur d'heure (zoomer sur une rue).
+
 ## Limites connues
+
+- Écran verrouillé : une PWA ne reçoit plus la position (suivi et carnet). L'écran reste allumé,
+  avec un affichage sombre et économe pendant le suivi. Vibrations absentes sur Safari récent.
+- Les ombres sont indicatives : bâtiments seuls (enveloppe simplifiée), ni arbres ni relief,
+  hauteurs parfois supposées par la carte, date du jour.
+- La durée d'un détour marquée « estimation » est calculée à vol d'oiseau.
+- L'arrêt sur le trajet demande une connexion.
+- La connexion et l'envoi à OpenStreetMap n'ont jamais été exécutés.
 
 - Les tests utilisent des **tuiles et réponses simulées**, dans Chrome. Rien n'a été testé
   avec les vrais serveurs, ni sur Safari ou un appareil réel.

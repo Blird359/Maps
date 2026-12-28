@@ -2,6 +2,7 @@
 import { h, toast } from '../dom';
 import { lastFix, startWatching } from '../location';
 import { button, dialog, row } from './kit';
+import { prefs } from '../prefs';
 import { searchNearby } from '../nearby';
 import { CATEGORIES } from '../categories';
 import { distance, toMeters, type LngLat } from '../geo';
@@ -55,5 +56,5 @@ export function showSafety() {
       fix ? button('Envoyer ma position', () => void shareText(message), { icon: 'share', kind: 'primary' }) : null,
       fix ? h('a', { className: 'btn', href: `sms:?&body=${encodeURIComponent(message)}`, textContent: 'Par SMS' }) : null,
       h('a', { className: 'btn danger', href: 'tel:112', textContent: 'Appeler le 112' })),
-    ...(fix ? nearest(fix.lon, fix.lat) : []));
+    ...(fix && prefs.routeSearch ? nearest(fix.lon, fix.lat) : []));
 }

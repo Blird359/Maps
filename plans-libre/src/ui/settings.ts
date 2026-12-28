@@ -68,6 +68,8 @@ function content() {
       sw('externalLinks', 'Liens vers Google et Tripadvisor', 'Ouverts seulement si vous les touchez.'),
       sw('trailSearch', 'Recherche de sentiers', 'Envoie la zone cherchée à Overpass.'),
       sw('waymarked', 'Sentiers Waymarked Trails', 'Les tuiles de la zone affichée viennent de waymarkedtrails.org.'),
+      sw('routeSearch', 'Arrêts, eau et refuges', 'Envoie le tracé ou votre position à Overpass, seulement à la demande.'),
+      sw('osmShare', 'Partage avec OpenStreetMap', 'Propose d’envoyer vos corrections ; rien ne part sans confirmation.'),
       row('trash', 'Réinitialiser les réglages', null, () => {
         if (!confirm('Remettre tous les réglages par défaut ?')) return;
         (Object.keys(DEFAULTS) as (keyof Prefs)[]).forEach((k) => setPref(k, DEFAULTS[k] as never));

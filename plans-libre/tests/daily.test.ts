@@ -3,6 +3,11 @@ import { arrivalNote } from '../src/daily/arrival';
 import { elapsed } from '../src/daily/car';
 import { project, rankStops, stopsQuery, thin } from '../src/daily/stops';
 import { parseRoute, routeRequest } from '../src/routing';
+import { loopRadius, waypoints } from '../src/daily/loop';
+import { addPoint, tripFeature, tripLength } from '../src/daily/trips';
+import { shadowRing } from '../src/daily/shadows';
+import { toGpx } from '../src/exporters';
+import { distance } from '../src/geo';
 import type { LngLat } from '../src/geo';
 
 const monday = (h: number, m = 0) => new Date(2026, 11, 28, h, m);
@@ -46,4 +51,27 @@ it('temps de stationnement', () => {
   expect(elapsed(0, 5 * 60_000)).toBe('5 min');
   expect(elapsed(0, 80 * 60_000)).toBe('1 h 20');
   expect(elapsed(0, 26 * 3_600_000)).toBe('1 j 2 h');
+});
+
+describe('balade, carnet, ombres', () => {
+  it('place les points de la boucle sur un cercle passant par le départ', () => {
+    const points = waypoints([0, 0], 1000, 0);
+    expect(distance([0, 0], points[1]!)).toBeCloseTo(2000, -2);
+    expect(loopRadius(60, 'bicycle')).toBeGreaterThan(loopRadius(60, 'pedestrian'));
+  });
+  it('filtre les points imprécis ou immobiles et exporte en GPX', () => {
+    const trip = { id: 'a', start: 0, end: 0, points: [] as [number, number][] };
+    expect(addPoint(trip, { lon: 0, lat: 0, accuracy: 5, time: 1 })).toBe(true);
+    expect(addPoint(trip, { lon: 0, lat: 0.00002, accuracy: 5, time: 2 })).toBe(false);
+    expect(addPoint(trip, { lon: 0, lat: 0.01, accuracy: 200, time: 3 })).toBe(false);
+    expect(addPoint(trip, { lon: 0, lat: 0.001, accuracy: 5, time: 4 })).toBe(true);
+    expect(tripLength(trip)).toBeCloseTo(111, 0);
+    expect(toGpx([tripFeature(trip)])).toContain('<trkpt lat="0.001" lon="0">');
+  });
+  it('projette l’ombre à l’opposé du soleil', () => {
+    const ring: LngLat[] = [[0, 0], [0.0001, 0], [0.0001, 0.0001], [0, 0.0001], [0, 0]];
+    const shadow = shadowRing(ring, 10, { azimuth: 180, altitude: 45 })!;
+    expect(Math.max(...shadow.map((p) => p[1]))).toBeCloseTo(0.0001 + 10 / 110_540, 6);
+    expect(shadowRing(ring, 10, { azimuth: 180, altitude: -2 })).toBeNull();
+  });
 });

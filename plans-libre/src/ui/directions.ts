@@ -10,6 +10,10 @@ import { maneuverIcon, maneuverIconSvg } from '../maneuver';
 import { prefs, setPref } from '../prefs';
 import { distance, type LngLat } from '../geo';
 import { arrivalNote } from '../daily/arrival';
+import { climb, resample } from '../hike/stats';
+import { elevations } from '../hike/dem';
+import { profileChart } from './profile';
+import { shareText } from './safety';
 import { findStops, refineStops, STOP_KINDS, type Stop } from '../daily/stops';
 import { fetchPlaceInfo } from '../place-info';
 import { CATEGORIES } from '../categories';
@@ -104,8 +108,10 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
       stop ? h('p', { className: 'muted' }, `Arrêt : ${stop.name} `, button('Retirer', () => { stop = null; void compute(); }, { icon: 'close' })) : null,
       h('div', { className: 'chips' },
         canGo ? button('Démarrer', () => start(), { icon: 'navigation', kind: 'primary' }) : button('Aperçu seulement', () => toast('Choisissez « Votre position » comme départ pour être guidé.'), { icon: 'info' }),
-        button('Arrêt', chooseStop, { icon: 'plus' }),
+        prefs.routeSearch ? button('Arrêt', chooseStop, { icon: 'plus' }) : null,
+        button('Partager l’heure', () => void shareText(`J’arrive à ${label(to)} vers ${arrival(r.seconds)}.`), { icon: 'share' }),
         button('Options', routeOptions, { icon: 'settings' })),
+      mode === 'auto' ? null : elevationBlock(r),
       h('h3', { textContent: 'Étapes' }),
       ...r.maneuvers.map((m) => h('div', { className: 'step' }, h('span', { className: 'icon', innerHTML: maneuverIconSvg(maneuverIcon(m.instruction)) }), h('span', { textContent: m.instruction }))),
     ] : [h('p', { className: 'muted pad', role: 'status', textContent: message })], {
@@ -114,6 +120,23 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
         ? [h('span', { className: 'duration', textContent: formatDuration(r.seconds) }), h('span', { className: 'muted', textContent: ` (${formatDistance(r.meters, prefs.units)})` })]
         : [h('span', { textContent: loading ? 'Calcul…' : 'Itinéraire' })]))),
     });
+  };
+
+  let profile: { route: Route; box: HTMLElement } | null = null;
+  const elevationBlock = (r: Route) => {
+    if (profile?.route === r) return profile.box;
+    const box = h('div', {});
+    const show = async () => {
+      box.replaceChildren(h('p', { className: 'muted pad', textContent: 'Calcul du profil…' }));
+      const points = resample(r.coords, 40, 600);
+      const eles = await elevations(points.map((p) => p.at)).catch(() => points.map(() => null));
+      const samples = points.map((p, i) => ({ ...p, ele: eles[i]! }));
+      const c = samples.some((s) => s.ele !== null) ? climb(eles) : null;
+      box.replaceChildren(profileChart(samples), ...(c ? [h('p', { className: 'muted pad', textContent: `Montée ${c.up} m · descente ${c.down} m (estimation d’après le relief).` })] : []));
+    };
+    box.append(button('Profil d’altitude', () => void show(), { icon: 'walk' }));
+    profile = { route: r, box };
+    return box;
   };
 
   /** Horaires de la destination, lus une fois ; rien pour un simple point. */

@@ -33,13 +33,18 @@ async function saveTo(place: Place, name: string) {
   // Domicile et Travail ne désignent qu'un seul lieu.
   const single = name === 'Domicile' || name === 'Travail';
   await saveFolder({ ...folder, features: single ? [feature] : [...folder.features, feature] });
+  // Un lieu ne peut pas être à la fois « À essayer » et « Déjà fait ».
+  const other = name === 'Déjà fait' ? 'À essayer' : name === 'À essayer' ? 'Déjà fait' : null;
+  const old = folders.find((f) => f.name === other);
+  if (old) await saveFolder({ ...old, features: old.features.filter((f) => !(f.properties.name === place.name
+    && f.geometry.type === 'Point' && distance(f.geometry.coordinates as [number, number], [place.lon, place.lat]) < 30)) });
   await refreshPlaces();
   haptic('success');
   toast(`Enregistré dans « ${name} ».`);
 }
 
 function chooseList(place: Place) {
-  const names = [...new Set(['Favoris', 'Domicile', 'Travail', ...folders.map((f) => f.name)])];
+  const names = [...new Set(['Favoris', 'À essayer', 'Déjà fait', 'Domicile', 'Travail', ...folders.map((f) => f.name)])];
   const d = dialog('Enregistrer dans', ...names.map((n) =>
     row(n === 'Domicile' ? 'home' : n === 'Travail' ? 'work' : 'bookmark', n, null, () => { d.close(); void saveTo(place, n); })),
     row('plus', 'Nouvelle liste…', null, () => {

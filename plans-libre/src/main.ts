@@ -4,6 +4,8 @@ import { initAppearance, prefs, setPref } from './prefs';
 import { createMap, map, set3d, is3d, on3d, satelliteAvailable } from './map';
 import { cycleFollow, initLocation, lastFix, onModeChange, startWatching } from './location';
 import { drawCar, showCar } from './ui/car';
+import { initShadows, shadowsOn, toggleShadows } from './ui/shadows';
+import { initTrips } from './ui/trips';
 import { initPwa } from './pwa';
 import { folders, initPlaces } from './places';
 import { initPoiLayer } from './poi-layer';
@@ -47,6 +49,8 @@ initLocation();
 initHikeLayers();
 initTrailMap();
 initFollow();
+initShadows();
+initTrips();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -118,6 +122,7 @@ $('btn-layers').onclick = () => {
     toggle('Vue satellite', prefs.satellite, (v) => { setPref('satellite', v); if (v && !satelliteAvailable()) toast('Photos aériennes disponibles en France et en Espagne.'); }),
     toggle('Relief', prefs.hillshade, (v) => setPref('hillshade', v)),
     toggle('Vue 3D', is3d, (v) => set3d(v)),
+    toggle('Soleil et ombres', shadowsOn(), toggleShadows),
     segmented('Lieux affichés', [['aucun', 'Aucun'], ['peu', 'Peu'], ['beaucoup', 'Beaucoup']], prefs.poi, (v) => setPref('poi', v)));
 };
 

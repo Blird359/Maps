@@ -2,6 +2,7 @@
 import { h, toast } from '../dom';
 import { CRITERIA, LABELS, type Criterion } from '../filters/criteria';
 import { answersFor, evaluate, setAnswer } from '../filters/answers';
+import { prefs } from '../prefs';
 import { CLIENT_ID, OSM, completeLogin, current, login, token, upload, type Pending } from '../filters/osm-upload';
 import type { Place } from '../place';
 import { button, dialog } from './kit';
@@ -23,6 +24,7 @@ async function confirmUpload(p: Pending) {
 function shareLink(place: Place, c: Criterion, value: 'oui' | 'non'): Node | null {
   if (!place.osm) return null;
   const pending: Pending = { type: place.osm.type, id: place.osm.id, name: place.name, key: c.key, value: value === 'oui' ? 'yes' : 'no', label: c.label };
+  if (!prefs.osmShare) return null;
   if (!CLIENT_ID) return h('a', { className: 'btn', href: `${OSM}/edit?${place.osm.type}=${place.osm.id}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'Corriger sur openstreetmap.org' });
   return button('Partager avec OpenStreetMap', () => void (token() ? confirmUpload(pending) : login(pending)), { icon: 'upload' });
 }

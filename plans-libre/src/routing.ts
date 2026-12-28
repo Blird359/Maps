@@ -6,7 +6,7 @@ export type Mode = 'pedestrian' | 'bicycle' | 'auto';
 export const MODES: { id: Mode; label: string }[] = [
   { id: 'pedestrian', label: 'À pied' }, { id: 'bicycle', label: 'À vélo' }, { id: 'auto', label: 'En voiture' },
 ];
-export interface LonLat { lon: number; lat: number }
+export interface LonLat { lon: number; lat: number; type?: string }
 export interface Maneuver { instruction: string; type: number; index: number; time: number }
 export interface Route { coords: [number, number][]; meters: number; seconds: number; maneuvers: Maneuver[]; mode: Mode }
 
@@ -44,7 +44,7 @@ export function routeRequest(from: LonLat, to: LonLat, mode: Mode, o: RouteOptio
   if (mode === 'auto' && o.avoidTolls) costing.use_tolls = 0;
   if (mode === 'auto' && o.avoidHighways) costing.use_highways = 0;
   return {
-    locations: [from, ...(o.via ?? []), to].map(({ lat, lon }) => ({ lat, lon })),
+    locations: [from, ...(o.via ?? []), to].map(({ lat, lon, type }) => ({ lat, lon, ...(type ? { type } : {}) })),
     costing: mode,
     ...(Object.keys(costing).length ? { costing_options: { [mode]: costing } } : {}),
     ...(o.alternates ? { alternates: o.alternates } : {}),
