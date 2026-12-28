@@ -1,142 +1,110 @@
 import {
-  AttributionControl, Map as MlMap, NavigationControl, ScaleControl, setWorkerUrl,
-  type LayerSpecification,
+  AttributionControl, Map as MlMap, NavigationControl, ScaleControl, setWorkerUrl, type IControl,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { STYLES, TERRAIN_TILEJSON, type BasemapId } from './config';
+import { TERRAIN_TILEJSON } from './config';
 import { bounds, zoneAt } from './coverage';
 import { OVERLAYS } from './layers';
+import { buildStyle } from './map-style';
+import { isDark, onPrefs, prefs, resolveMapStyle, type Prefs } from './prefs';
 import { settings, toast } from './dom';
 
 setWorkerUrl(workerUrl);
 
-export interface LayerState { on: boolean; opacity: number }
-export const state = {
-  basemap: settings.get<BasemapId>('basemap', 'auto'),
-  is3d: false,
-  overlays: settings.get<Record<string, LayerState>>('overlays', {}),
-  hillshade: settings.get('hillshade', false),
-};
-export const overlayState = (id: string): LayerState => (state.overlays[id] ??= { on: false, opacity: 1 });
-
-const dark = matchMedia('(prefers-color-scheme: dark)');
-const styleUrl = () => STYLES[state.basemap === 'auto' ? (dark.matches ? 'dark' : 'liberty') : state.basemap];
+export let map: MlMap;
+let ready = false;
+export let is3d = false;
 
 const styleHooks: (() => void)[] = [];
 /** Appelé après chaque (re)chargement de style, pour replacer nos couches. */
-export const onStyle = (fn: () => void) => styleHooks.push(fn);
+export const onStyle = (fn: () => void) => void styleHooks.push(fn);
+export const styleReady = () => ready;
 
-export let map: MlMap;
-let ready = false;
+const LABELS = { petit: 0.85, normal: 1, grand: 1.3 } as const;
+const style = () => buildStyle(resolveMapStyle(prefs.mapStyle, isDark()), LABELS[prefs.labelScale]);
+let styleKey = '';
+const currentKey = () => `${resolveMapStyle()}|${prefs.labelScale}`;
 
 export function createMap(container: string) {
   const last = settings.get<{ center: [number, number]; zoom: number } | null>('view', null);
+  styleKey = currentKey();
   map = new MlMap({
-    container,
-    style: styleUrl(),
-    center: last?.center ?? [-4, 40],
-    zoom: last?.zoom ?? 3.8,
-    maxPitch: 75,
-    attributionControl: false,
-    hash: true,
-    locale: {
-      'NavigationControl.ResetBearing': 'Remettre le nord en haut',
-      'AttributionControl.ToggleAttribution': 'Attributions',
-    },
+    container, style: style(),
+    center: last?.center ?? [-4, 40], zoom: last?.zoom ?? 3.8,
+    maxPitch: 70, attributionControl: false, hash: true,
   });
   map.addControl(new AttributionControl({
-    compact: false,
-    customAttribution: '<a href="https://mapterhorn.com/attribution">Mapterhorn</a>',
+    compact: true,
+    customAttribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · données <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution">Mapterhorn</a>',
   }), 'bottom-left');
-  map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
-  map.addControl(new NavigationControl({ showZoom: matchMedia('(pointer: fine)').matches, visualizePitch: true }), 'top-left');
-
+  applyControls();
   map.on('style.load', () => {
     ready = true;
-    addLayers();
+    addSources();
     styleHooks.forEach((fn) => fn());
+    applyLayers();
   });
   map.on('moveend', () => {
     settings.set('view', { center: map.getCenter().toArray(), zoom: map.getZoom() });
-    syncOverlays();
+    syncSatellite();
   });
   let warned = 0;
   map.on('error', (e) => {
     console.warn(e.error?.message ?? e);
-    if (navigator.onLine && Date.now() - warned > 30_000 && !ready) {
+    if (navigator.onLine && Date.now() - warned > 30_000 && !map.areTilesLoaded()) {
       warned = Date.now();
       toast('Le fond de carte ne répond pas. Vérifiez la connexion.');
     }
   });
-  dark.addEventListener('change', () => { if (state.basemap === 'auto') reloadStyle(); });
+  onPrefs((key) => applyPref(key));
   return map;
 }
 
-function reloadStyle() {
-  ready = false;
-  map.setStyle(styleUrl(), { diff: false });
+let scale: IControl | null = null;
+let zoom: IControl | null = null;
+function applyControls() {
+  if (prefs.scaleBar && !scale) map.addControl((scale = new ScaleControl({ unit: prefs.units === 'mi' ? 'imperial' : 'metric' })), 'bottom-left');
+  else if (!prefs.scaleBar && scale) { map.removeControl(scale); scale = null; }
+  if (prefs.zoomButtons && !zoom) map.addControl((zoom = new NavigationControl({ showCompass: false })), 'bottom-right');
+  else if (!prefs.zoomButtons && zoom) { map.removeControl(zoom); zoom = null; }
+  if (prefs.rotate) { map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); }
+  else { map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.setBearing(0); }
 }
 
-export function setBasemap(id: BasemapId) {
-  state.basemap = id;
-  settings.set('basemap', id);
-  reloadStyle();
-}
-
-const extrusionIds = () =>
-  (map.getStyle().layers ?? []).filter((l) => l.type === 'fill-extrusion').map((l) => l.id);
-
-/** Premier calque à garder au-dessus des images : bâtiments 3D puis libellés. */
-const anchor = () => map.getStyle().layers?.find((l) => l.type === 'fill-extrusion' || l.type === 'symbol')?.id;
-
-function addLayers() {
-  if (!map.getSource('terrain-dem')) {
-    map.addSource('terrain-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
-    map.addSource('hillshade-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
+function applyPref(key: keyof Prefs) {
+  if (currentKey() !== styleKey) {
+    styleKey = currentKey();
+    ready = false;
+    map.setStyle(style(), { diff: false });
   }
-  const style = map.getStyle();
-  if (!extrusionIds().length && style.sources.openmaptiles) {
-    const buildings: LayerSpecification = {
-      id: 'buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
-      paint: {
-        'fill-extrusion-color': state.basemap === 'dark' || (state.basemap === 'auto' && dark.matches) ? '#3a3f47' : '#dcd8d0',
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.85,
-      },
-    };
-    map.addLayer(buildings, map.getStyle().layers?.find((l) => l.type === 'symbol')?.id);
+  if (['scaleBar', 'zoomButtons', 'rotate', 'units'].includes(key)) {
+    if (key === 'units' && scale) { map.removeControl(scale); scale = null; }
+    applyControls();
   }
-  syncOverlays();
-  syncHillshade();
-  apply3d();
+  if (['satellite', 'hillshade', 'buildings3d', 'poi'].includes(key)) applyLayers();
 }
 
-export const coveredBy = (id: string) => {
-  const def = OVERLAYS.find((o) => o.id === id)!;
-  return zoneAt(def.zones, map.getCenter().toArray());
-};
+function addSources() {
+  if (map.getSource('terrain-dem')) return;
+  map.addSource('terrain-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
+  map.addSource('hillshade-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
+}
 
-/** Une couche nationale n'est ajoutée (donc demandée au serveur) que là où elle couvre. */
-export function syncOverlays() {
+const SATELLITE = OVERLAYS.filter((o) => o.id !== 'ign-plan');
+export const satelliteAvailable = () => SATELLITE.some((o) => zoneAt(o.zones, map.getCenter().toArray()));
+
+/** Les photos aériennes ne sont demandées que là où elles existent ; elles restent sous les routes nommées. */
+function syncSatellite() {
   if (!ready) return;
-  for (const def of OVERLAYS) {
-    const s = overlayState(def.id);
-    const zone = s.on ? coveredBy(def.id) : undefined;
+  for (const def of SATELLITE) {
+    const zone = prefs.satellite ? zoneAt(def.zones, map.getCenter().toArray()) : undefined;
     for (const z of def.zones) {
       const id = `${def.id}-${z.id}`;
-      const exists = !!map.getLayer(id);
       if (z.id === zone?.id) {
-        if (!map.getSource(id)) {
-          map.addSource(id, {
-            type: 'raster', tiles: [def.tiles], tileSize: 256, maxzoom: def.maxzoom,
-            bounds: bounds(z.ring), attribution: def.attribution,
-          });
-        }
-        if (!exists) map.addLayer({ id, type: 'raster', source: id }, anchor());
-        map.setPaintProperty(id, 'raster-opacity', s.opacity);
-      } else if (exists) {
+        if (!map.getSource(id)) map.addSource(id, { type: 'raster', tiles: [def.tiles], tileSize: 256, maxzoom: def.maxzoom, bounds: bounds(z.ring), attribution: def.attribution });
+        if (!map.getLayer(id)) map.addLayer({ id, type: 'raster', source: id }, 'boundary');
+      } else if (map.getLayer(id)) {
         map.removeLayer(id);
         map.removeSource(id);
       }
@@ -144,33 +112,25 @@ export function syncOverlays() {
   }
 }
 
-export function setOverlay(id: string, patch: Partial<LayerState>) {
-  Object.assign(overlayState(id), patch);
-  settings.set('overlays', state.overlays);
-  syncOverlays();
-}
-
-export function setHillshade(on: boolean) {
-  state.hillshade = on;
-  settings.set('hillshade', on);
-  syncHillshade();
-}
-
-function syncHillshade() {
+export function applyLayers() {
   if (!ready) return;
-  if (state.hillshade && !map.getLayer('hillshade')) {
-    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem',
-      paint: { 'hillshade-exaggeration': 0.35 } }, anchor());
-  } else if (!state.hillshade && map.getLayer('hillshade')) map.removeLayer('hillshade');
+  syncSatellite();
+  if (prefs.hillshade && !map.getLayer('hillshade'))
+    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: { 'hillshade-exaggeration': 0.35 } }, 'building');
+  else if (!prefs.hillshade && map.getLayer('hillshade')) map.removeLayer('hillshade');
+  map.setLayoutProperty('building-3d', 'visibility', is3d && prefs.buildings3d ? 'visible' : 'none');
+  map.setTerrain(is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
+  if (map.getLayer('poi')) {
+    map.setLayoutProperty('poi', 'visibility', prefs.poi === 'aucun' ? 'none' : 'visible');
+    map.setFilter('poi', ['all', ['has', 'name'], ['<=', ['coalesce', ['get', 'rank'], 99], prefs.poi === 'peu' ? 8 : 60]]);
+  }
 }
 
-function apply3d() {
-  map.setTerrain(state.is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
-  for (const id of extrusionIds()) map.setLayoutProperty(id, 'visibility', state.is3d ? 'visible' : 'none');
-}
-
-export function set3d(on: boolean) {
-  state.is3d = on;
-  if (ready) apply3d();
-  map.easeTo({ pitch: on ? 60 : 0, duration: 700 });
+const view3dListeners: ((on: boolean) => void)[] = [];
+export const on3d = (fn: (on: boolean) => void) => void view3dListeners.push(fn);
+export function set3d(on: boolean, move = true) {
+  is3d = on;
+  applyLayers();
+  if (move) map.easeTo({ pitch: on ? 55 : 0, duration: prefs.animations ? 700 : 0 });
+  view3dListeners.forEach((fn) => fn(on));
 }

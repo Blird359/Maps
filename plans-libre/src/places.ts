@@ -1,6 +1,7 @@
 import { LngLatBounds, type GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
-import { map, onStyle } from './map';
+import { map, onStyle, styleReady } from './map';
+import { sheetPadding } from './ui/sheet';
 import { listFolders, type Folder } from './store';
 import type { PlaceFeature } from './importers';
 
@@ -19,12 +20,12 @@ function draw() {
   map.addLayer({ id: 'places-lines', type: 'line', source: 'places', filter: ['!=', ['geometry-type'], 'Point'],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e8590c', 'line-width': 4 } });
   map.addLayer({ id: 'places-points', type: 'circle', source: 'places', filter: ['==', ['geometry-type'], 'Point'],
-    paint: { 'circle-radius': 8, 'circle-color': '#e8590c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    paint: { 'circle-radius': 8, 'circle-color': '#f9ab00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
 }
 
 export async function refreshPlaces() {
   folders = await listFolders();
-  if (map.getSource('places') || map.isStyleLoaded()) draw();
+  if (styleReady()) draw();
 }
 
 export function initPlaces() {
@@ -40,5 +41,5 @@ export function fit(features: PlaceFeature[]) {
     else c.forEach(walk);
   };
   features.forEach((f) => 'coordinates' in f.geometry && walk(f.geometry.coordinates));
-  if (!b.isEmpty()) map.fitBounds(b, { padding: { top: 80, bottom: innerWidth < 760 ? Math.min(document.getElementById('sheet')!.offsetHeight + 90, innerHeight - 180) : 60, left: innerWidth < 760 ? 40 : 430, right: 70 }, maxZoom: 16 });
+  if (!b.isEmpty()) map.fitBounds(b, { padding: sheetPadding(), maxZoom: 16 });
 }

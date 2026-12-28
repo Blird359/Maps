@@ -1,34 +1,39 @@
 // Fournisseurs simulés : permet de tester sans réseau. Les formes d'URL et de réponses
 // suivent les documentations publiques, mais ne prouvent pas le comportement des vrais serveurs.
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
 const vtpbf = await import('@maplibre/vt-pbf');
 const fixture = (f) => readFileSync(new URL(`../tests/fixtures/${f}`, import.meta.url));
+// Polices SDF facultatives pour les captures d'écran : GLYPHS=/chemin/0-255.pbf
+const glyphs = process.env.GLYPHS && existsSync(process.env.GLYPHS) ? readFileSync(process.env.GLYPHS) : Buffer.alloc(0);
 
 const rect = (x, y, w, h) => [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]];
 const poly = (g, tags = {}) => ({ type: 3, geometry: g, tags });
-const line = (g) => ({ type: 2, geometry: [g], tags: {} });
+const line = (g, tags) => ({ type: 2, geometry: [g], tags });
+const dot = (x, y, tags) => ({ type: 1, geometry: [[x, y]], tags });
 const buildings = [];
-for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++)
-  buildings.push(poly(rect(300 + i * 600, 300 + j * 600, 320, 260), { render_height: 20 + ((i * 7 + j * 3) % 5) * 15 }));
+for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++)
+  buildings.push(poly(rect(190 + i * 580, 190 + j * 580, 250, 200), { render_height: 12 + ((i * 7 + j * 3) % 5) * 9 }));
+const road = (cls, v, vertical, name) => {
+  const g = vertical ? [[v, -50], [v + 90, 4146]] : [[-50, v], [4146, v + 60]];
+  return [line(g, { class: cls }), line(g, { class: cls, name })];
+};
+const roads = [road('motorway', 3300, false, 'Autopista TF-5'), road('primary', 1500, false, 'Avenida Marítima'),
+  road('secondary', 2000, true, 'Calle Castillo'), road('minor', 900, true, 'Calle San José'), road('minor', 2400, false, 'Calle del Pilar'),
+  road('minor', 3200, true, 'Calle La Rosa'), road('service', 600, false, 'Pasaje')];
 const layers = {
   water: { features: [poly(rect(0, 3700, 4096, 396))] },
-  transportation: { features: [0, 1200, 2400, 3600].flatMap((v) => [line([[0, v + 120], [4096, v + 220]]), line([[v + 120, 0], [v + 200, 4096]])]) },
+  park: { features: [poly(rect(2150, 1650, 850, 650))] },
+  landuse: { features: [poly(rect(0, 0, 4096, 3600), { class: 'residential' })] },
   building: { features: buildings },
+  transportation: { features: roads.map((r) => r[0]) },
+  transportation_name: { features: roads.map((r) => r[1]) },
+  poi: { features: [dot(1400, 1800, { name: 'Mercado', class: 'shop', subclass: 'supermarket', rank: 1 }),
+    dot(2800, 2800, { name: 'Café Atlántico', class: 'cafe', subclass: 'cafe', rank: 2 }),
+    dot(1200, 2900, { name: 'Zapatería Sol', class: 'shop', subclass: 'shoes', rank: 3 })] },
+  place: { features: [dot(2000, 1200, { name: 'Santa Cruz', class: 'suburb' })] },
 };
 for (const l of Object.values(layers)) Object.assign(l, { version: 2, extent: 4096 });
 const tile = Buffer.from((vtpbf.fromGeojsonVt ?? vtpbf.default.fromGeojsonVt)(layers, { version: 2 }));
-
-const style = (name) => ({
-  version: 8,
-  sources: { openmaptiles: { type: 'vector', tiles: ['https://tiles.openfreemap.org/planet/x/{z}/{x}/{y}.pbf'], maxzoom: 14,
-    attribution: 'OpenFreeMap © OpenMapTiles, données OpenStreetMap' } },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': name === 'dark' ? '#14171c' : '#f2efe9' } },
-    { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': '#a9d4f5' } },
-    { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-color': name === 'dark' ? '#555' : '#fff', 'line-width': 6 } },
-  ],
-});
 
 export const requests = [];
 export async function mockProviders(context) {
@@ -39,26 +44,36 @@ export async function mockProviders(context) {
     const url = new URL(route.request().url());
     requests.push(url.href);
     if (url.host === 'tiles.openfreemap.org') {
-      return url.pathname.startsWith('/styles/') ? json(route, style(url.pathname.split('/').pop())) : send(route, tile, 'application/x-protobuf');
+      if (url.pathname === '/planet') return json(route, { tilejson: '3.0.0', maxzoom: 14, tiles: ['https://tiles.openfreemap.org/planet/v1/{z}/{x}/{y}.pbf'] });
+      if (url.pathname.startsWith('/fonts/')) return send(route, url.pathname.endsWith('0-255.pbf') ? glyphs : Buffer.alloc(0), 'application/x-protobuf');
+      return send(route, tile, 'application/x-protobuf');
     }
     if (url.host === 'tiles.mapterhorn.com') {
       return url.pathname.endsWith('.json')
         ? json(route, { tilejson: '3.0.0', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], maxzoom: 12 })
         : send(route, fixture('dem.png'), 'image/png');
     }
-    if (url.host === 'data.geopf.fr')
-      return send(route, fixture(url.href.includes('ORTHO') ? 'ign-photo.png' : 'ign-plan.png'), 'image/png');
+    if (url.host === 'data.geopf.fr') return send(route, fixture('ign-photo.png'), 'image/png');
     if (url.host === 'www.ign.es') return send(route, fixture('pnoa.png'), 'image/png');
     if (url.host === 'photon.komoot.io') {
       return json(route, { type: 'FeatureCollection', features: [{ type: 'Feature',
         geometry: { type: 'Point', coordinates: [-16.2518, 28.4636] },
-        properties: { osm_type: 'N', osm_id: 1, name: 'Plaza de España <img src=x onerror=alert(1)>', street: 'Calle de la Marina',
-          postcode: '38001', city: 'Santa Cruz de Tenerife', country: 'Espagne', osm_value: 'square' } }] });
+        properties: { name: 'Plaza de España <img src=x onerror=alert(1)>', street: 'Calle de la Marina', postcode: '38001', city: 'Santa Cruz de Tenerife', country: 'Espagne' } }] });
     }
-    if (url.host === 'valhalla1.openstreetmap.de') {
-      const q = JSON.parse(url.searchParams.get('json'));
-      return json(route, mockRoute(q.locations));
+    if (url.host === 'overpass-api.de') {
+      const q = new URLSearchParams(route.request().postData()).get('data');
+      if (q.includes('highway')) return json(route, { elements: [{ id: 1, tags: { highway: 'residential' }, geometry: [{ lat: 28.4636, lon: -16.2518 }, { lat: 28.4646, lon: -16.2508 }] }] });
+      const at = (i) => ({ type: 'node', id: i, lat: 28.4636 + [8, -12, 5, -6][i] * 1e-4, lon: -16.2518 + [-9, 6, 13, -3][i] * 1e-4 });
+      return json(route, { elements: ['La Cazuela', 'El Aguarde', 'Bodeguita Canaria', 'Mesón Castellano'].map((name, i) => (
+        { ...at(i), tags: { name, amenity: 'restaurant', cuisine: 'regional', opening_hours: i === 2 ? 'Mo off; Tu-Su 13:00-14:00' : '24/7', phone: '+34 922 000 000', website: 'exemple.es', 'addr:street': 'Calle del Pilar', 'addr:housenumber': String(4 + i) } })) });
     }
+    if (url.host === 'api.mangrove.reviews') {
+      return json(route, { reviews: [
+        { payload: { rating: 100, opinion: 'Excellentes papas arrugadas.', iat: 1790000000, metadata: { nickname: 'Ana' } } },
+        { payload: { rating: 75, opinion: 'Bon accueil.', iat: 1780000000 } }] });
+    }
+    if (url.host === 'commons.wikimedia.org') return json(route, { query: { pages: {} } });
+    if (url.host === 'valhalla1.openstreetmap.de') return json(route, mockRoute(JSON.parse(url.searchParams.get('json')).locations));
     return route.abort();
   });
 }
@@ -74,11 +89,11 @@ function encode6(coords) {
 }
 
 export function mockRoute([from, to]) {
-  const corner = [to.lon, from.lat];
+  const corner = [from.lon, to.lat];
   const shape = [[from.lon, from.lat], corner, [to.lon, to.lat]];
   return { trip: { status: 0, summary: { length: 0.62, time: 450 }, legs: [{ shape: encode6(shape), maneuvers: [
-    { type: 1, instruction: 'Marchez vers l’est.', length: 0.3, time: 220, begin_shape_index: 0, end_shape_index: 1 },
-    { type: 15, instruction: 'Tournez à gauche dans la Calle Castillo.', length: 0.32, time: 230, begin_shape_index: 1, end_shape_index: 2 },
-    { type: 4, instruction: 'Vous êtes arrivé.', length: 0, time: 0, begin_shape_index: 2, end_shape_index: 2 },
+    { type: 1, instruction: 'Roulez vers le nord.', time: 220, begin_shape_index: 0 },
+    { type: 10, instruction: 'Tournez à droite dans la Calle Castillo.', time: 230, begin_shape_index: 1 },
+    { type: 4, instruction: 'Vous êtes arrivé.', time: 0, begin_shape_index: 2 },
   ] }] } };
 }

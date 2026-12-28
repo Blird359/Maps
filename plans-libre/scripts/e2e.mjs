@@ -1,152 +1,171 @@
 // Parcours complets dans Chrome, taille iPhone, avec fournisseurs simulés (voir mocks.mjs).
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { start, settle } from './harness.mjs';
 import { requests } from './mocks.mjs';
 
+mkdirSync('shots', { recursive: true });
+const only = process.env.ONLY;
 async function run(name, options, fn) {
+  if (only && !name.includes(only)) return;
   const env = await start(options);
   try {
+    await env.page.addInitScript(() => localStorage.setItem('plans.iosGuideSeen', 'true'));
     await fn(env);
     const errors = env.errors.filter((e) => !(options.serviceWorkers === 'allow' && /ERR_|Failed to|fetch|AJAX/i.test(e)));
     assert.deepEqual(errors, []);
     console.log('✓', name);
+  } catch (e) {
+    await env.page.screenshot({ path: 'shots/echec.png' });
+    if (env.errors.length) console.log(env.errors);
+    throw e;
   } finally { await env.close(); }
 }
-const seen = (page) => page.addInitScript(() => localStorage.setItem('plans.iosGuideSeen', 'true'));
-const routeCalls = () => requests.filter((r) => r.includes('/route?'));
+const HERE = '#16.3/28.4636/-16.2518';
+const shot = (page, n) => page.screenshot({ path: `shots/${n}.png` });
 
-await run('étape 1 : guide iOS, 3D, position', {}, async ({ page, url }) => {
-  await page.goto(url + '#16/28.4636/-16.2518');
-  await settle(page, 2500);
-  assert.ok(await page.isVisible('#ios-guide'));
-  await page.screenshot({ path: 'shots/1-guide-ios.png' });
-  await page.click('#ios-guide-close');
-  await page.click('#btn-3d');
-  await page.click('#btn-locate');
+await run('accueil, catégories, fiche, avis', {}, async ({ page, url }) => {
+  await page.goto(url + HERE);
   await settle(page, 3000);
-  assert.ok(await page.evaluate(() => !!window.__map.getTerrain() && window.__map.getPitch() > 50 && !!window.__map.getLayer('buildings-3d')));
-  assert.ok(await page.isVisible('.me'));
-  await page.screenshot({ path: 'shots/1-3d.png' });
+  await shot(page, '01-accueil');
+  await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
+  await page.getByRole('button', { name: /La Cazuela/ }).first().waitFor();
+  await settle(page);
+  await shot(page, '02-restaurants');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.locator('.rating b').waitFor();
+  assert.equal(await page.locator('.rating b').innerText(), '4,5');
+  await settle(page);
+  await shot(page, '03-fiche');
+  await page.getByRole('tab', { name: 'Avis' }).click();
+  assert.match(await page.locator('#sheet').innerText(), /papas arrugadas/);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.result').first().waitFor();
+  await page.goBack();
+  await settle(page);
+  assert.equal(await page.isVisible('#sheet'), false);
+  assert.ok(await page.isVisible('#categories'));
 });
 
-await run('étape 2 : couches selon la couverture, import, export, stockage', {}, async ({ page, url }) => {
-  await seen(page);
-  await page.goto(url + '#14/28.4636/-16.2518');
+await run('recherche, enregistrer, liste', {}, async ({ page, url }) => {
+  await page.goto(url + HERE);
   await settle(page, 2000);
-  await page.click('#btn-layers');
-  await page.getByLabel('Photos aériennes PNOA').first().check();
-  await page.getByLabel('Photos aériennes IGN (France)').first().check();
-  await settle(page);
-  const layers = () => page.evaluate(() => window.__map.getStyle().layers.map((l) => l.id).filter((i) => /^(ign|pnoa)/.test(i)));
-  assert.deepEqual(await layers(), ['pnoa-canaries']);
-  assert.equal(requests.filter((r) => r.includes('geopf')).length, 0, 'aucune requête IGN France à Tenerife');
-  await page.screenshot({ path: 'shots/2-couches.png' });
-  await page.evaluate(() => window.__map.jumpTo({ center: [2.35, 48.85] }));
-  await settle(page);
-  assert.deepEqual(await layers(), ['ign-photo-metropole']);
-  await page.getByRole('button', { name: 'Sombre' }).click();
-  await settle(page);
-  assert.deepEqual(await layers(), ['ign-photo-metropole'], 'couches conservées après changement de fond');
-  await page.click('#btn-places');
-  await page.locator('input[type=file]').setInputFiles('tests/fixtures/points.gpx');
-  await settle(page, 6000);
-  await page.screenshot({ path: 'shots/2-dossiers.png' });
-  await page.getByRole('button', { name: /points/ }).last().click();
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'KML' }).click()]);
-  assert.equal(download.suggestedFilename(), 'points.kml');
-  await page.reload();
-  await settle(page, 2000);
-  await page.click('#btn-places');
-  assert.equal(await page.locator('#panel .list li').count(), 1);
-});
-
-await run('étapes 3 et 4 : recherche, itinéraires, guidage', {}, async ({ page, context, url }) => {
-  await seen(page);
-  await page.goto(url + '#15/28.4636/-16.2518');
-  await settle(page, 2000);
+  await page.click('#search-open');
+  await shot(page, '04-recherche');
+  await page.fill('#search', 'chauss');
+  await page.getByRole('button', { name: /Chaussures/ }).first().waitFor();
   await page.fill('#search', 'plaza');
   await page.getByRole('button', { name: /Plaza de España/ }).click();
   await settle(page);
-  assert.equal(await page.locator('#panel img').count(), 0, 'le texte externe reste du texte');
-  await page.screenshot({ path: 'shots/3-lieu.png' });
-  await context.setGeolocation({ latitude: 28.46, longitude: -16.256, accuracy: 8 });
-  await page.getByRole('button', { name: 'Itinéraire' }).click();
-  for (const mode of ['À vélo', 'En voiture', 'À pied']) {
-    await page.getByRole('button', { name: mode }).click();
-    await page.getByRole('button', { name: 'Démarrer' }).waitFor();
-  }
-  assert.deepEqual([...new Set(routeCalls().map((r) => JSON.parse(new URL(r).searchParams.get('json')).costing))].sort(), ['auto', 'bicycle', 'pedestrian']);
-  await settle(page);
-  await page.screenshot({ path: 'shots/3-itineraire.png' });
-  await page.getByRole('button', { name: 'Démarrer' }).click();
-  await context.setGeolocation({ latitude: 28.46, longitude: -16.2545, accuracy: 8 });
-  await settle(page, 3000);
-  assert.match(await page.locator('#guide').innerText(), /Tournez à gauche/);
-  assert.ok(await page.evaluate(() => window.__map.getPitch() > 55));
-  await page.screenshot({ path: 'shots/4-guidage.png' });
-  const before = routeCalls().length;
-  for (let i = 0; i < 4; i++) {
-    await context.setGeolocation({ latitude: 28.462 + i * 1e-5, longitude: -16.2545, accuracy: 8 });
-    await settle(page, 800);
-  }
-  await settle(page, 2000);
-  assert.equal(routeCalls().length - before, 1, 'un seul recalcul');
-  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 8 });
-  await settle(page, 2000);
-  assert.match(await page.locator('#guide').innerText(), /Arrivé/);
-  await page.getByRole('button', { name: 'Quitter' }).click();
-  assert.ok(await page.isVisible('#search'));
-});
-
-await run('Android : Installer, appui long, thème sombre', { device: 'Pixel 7', colorScheme: 'dark' }, async ({ page, context, url }) => {
-  await page.goto(url + '#15/28.4636/-16.2518');
-  await settle(page, 2000);
-  assert.equal(await page.isVisible('#ios-guide'), false);
-  await page.evaluate(() => {
-    const e = new Event('beforeinstallprompt', { cancelable: true });
-    e.prompt = async () => { window.__prompted = true; };
-    e.userChoice = Promise.resolve({ outcome: 'accepted' });
-    dispatchEvent(e);
-  });
-  await page.click('#install');
-  assert.ok(await page.evaluate(() => window.__prompted));
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: 300 }] });
-  await settle(page, 800);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await page.locator('#sheet img[src="x"]').count(), 0, 'le texte externe reste du texte');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('button', { name: 'Domicile' }).click();
   await settle(page);
-  await page.screenshot({ path: 'shots/5-android-sombre.png' });
-  await page.getByRole('button', { name: 'Partir d’ici' }).click();
   await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('#tabbar').getByRole('button', { name: 'Enregistrés' }).click();
   await settle(page);
-  await page.touchscreen.tap(180, 300);
-  await page.getByRole('button', { name: 'Itinéraire' }).click();
-  assert.match(await page.locator('#panel').innerText(), /Départ : Point sur la carte/);
+  assert.match(await page.locator('#sheet').innerText(), /Domicile/);
+  await shot(page, '05-enregistres');
+  await page.getByRole('button', { name: 'Importer GPX, KML, CSV' }).or(page.locator('input[type=file]')).first().setInputFiles('tests/fixtures/points.gpx');
+  await settle(page, 2000);
+  assert.match(await page.locator('#sheet').innerText(), /points/);
 });
 
-await run('iOS installée : pas de guide', {}, async ({ page, url }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
-  await page.goto(url);
+await run('position : cercle de précision et anti-sauts', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 45 });
+  await page.goto(url + '#17.5/28.4636/-16.2518');
+  await settle(page, 2000);
+  await page.click('#btn-locate');
+  await settle(page, 2500);
+  await shot(page, '06-precision');
+  const circle = () => page.evaluate(async () => (await window.__map.getSource('accuracy').getData()).features.length);
+  assert.equal(await circle(), 1);
+  const before = await page.evaluate(() => window.__map.getCenter().toArray());
+  await context.setGeolocation({ latitude: 28.4700, longitude: -16.2600, accuracy: 90 });
+  await settle(page, 1200);
+  const after = await page.evaluate(() => window.__map.getCenter().toArray());
+  assert.ok(Math.abs(after[1] - before[1]) < 0.0005, 'un saut isolé est ignoré');
+  await page.evaluate(() => window.__map.jumpTo({ zoom: 12 }));
+  await settle(page, 500);
+  assert.equal(await circle(), 0, 'pas de cercle quand on est loin');
+});
+
+await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.click('#btn-directions');
+  await page.fill('#search', 'plaza');
+  await page.getByRole('button', { name: /Plaza de España/ }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
   await settle(page);
-  assert.equal(await page.isVisible('#ios-guide'), false);
+  await shot(page, '07-itineraire');
+  await page.getByRole('button', { name: 'Démarrer' }).click();
+  await context.setGeolocation({ latitude: 28.46265, longitude: -16.2530, accuracy: 6 });
+  await settle(page, 3500);
+  assert.match(await page.locator('#guide').innerText(), /Tournez à droite/);
+  assert.ok(await page.evaluate(() => window.__map.getPitch() > 45 && !!window.__map.getLayer('car-3d')));
+  await shot(page, '08-guidage');
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await settle(page, 1000);
+  assert.ok(await page.isVisible('#search-open'));
+  assert.equal(await page.isVisible('#guide'), false);
+});
+
+await run('zone dessinée hors ligne', {}, async ({ page, url }) => {
+  await page.goto(url + '#14/28.4636/-16.2518');
+  await settle(page, 2000);
+  await page.locator('#tabbar').getByRole('button', { name: 'Hors ligne' }).click();
+  await page.getByRole('button', { name: 'Sélectionner une zone' }).click();
+  await page.mouse.move(70, 180);
+  await page.mouse.down();
+  await page.mouse.move(320, 430, { steps: 8 });
+  await page.mouse.up();
+  await settle(page, 500);
+  await shot(page, '09-rectangle');
+  const routeCalls = () => requests.filter((r) => r.includes('/route?')).length;
+  const before = routeCalls();
+  await page.getByRole('button', { name: 'Télécharger' }).click();
+  await page.getByText('Zone 1').waitFor({ timeout: 15_000 });
+  assert.equal(routeCalls(), before, 'aucun itinéraire demandé');
+  const keys = await page.evaluate(async () => (await (await caches.open('plans-offline')).keys()).filter((r) => r.url.includes('/__offline__/')).length);
+  assert.ok(keys > 14, `tuiles stockées : ${keys}`);
+  await settle(page);
+  await shot(page, '10-zones');
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Supprimer Zone 1' }).click();
+  await settle(page, 1000);
+  assert.equal(await page.evaluate(() => caches.has('plans-offline')), false);
+});
+
+await run('réglages et thème sombre', { colorScheme: 'dark' }, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await settle(page, 3000);
+  await shot(page, '11-sombre');
+  await page.click('#btn-settings');
+  await settle(page, 500);
+  await shot(page, '12-reglages');
+  await page.getByRole('button', { name: 'Contraste' }).click();
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await settle(page, 2000);
+  await shot(page, '13-contraste');
+  await page.click('#btn-layers');
+  await shot(page, '14-couches');
 });
 
 await run('petit iPhone et ordinateur', { device: 'iPhone SE' }, async ({ page, url }) => {
-  await seen(page);
-  await page.goto(url + '#15/28.4636/-16.2518');
+  await page.goto(url + HERE);
   await settle(page, 2000);
-  await page.click('#btn-layers');
-  await page.screenshot({ path: 'shots/5-iphone-se.png' });
+  await shot(page, '15-iphone-se');
   await page.setViewportSize({ width: 1280, height: 720 });
-  await settle(page);
-  await page.screenshot({ path: 'shots/5-bureau.png' });
+  await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
+  await settle(page, 2000);
+  await shot(page, '16-bureau');
 });
 
-await run('PWA : hors connexion et mise à jour sans rechargement forcé', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
-  await seen(page);
+await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -154,8 +173,15 @@ await run('PWA : hors connexion et mise à jour sans rechargement forcé', { ser
   await context.setOffline(true);
   await page.reload();
   await settle(page);
-  assert.ok(await page.isVisible('#search'));
+  assert.ok(await page.isVisible('#search-open'));
   assert.ok(await page.isVisible('#offline'));
+  // Une zone téléchargée est servie sans réseau, même si l'adresse des tuiles a changé entre-temps.
+  await context.route('**/planet/autre-version/**', (r) => r.abort());
+  const served = await page.evaluate(async () => {
+    await (await caches.open('plans-offline')).put('/__offline__/tile/3/1/2', new Response('zone'));
+    return (await fetch('https://tiles.openfreemap.org/planet/autre-version/3/1/2.pbf')).text();
+  });
+  assert.equal(served, 'zone');
   await context.setOffline(false);
   await page.evaluate(() => (window.__sameDocument = true));
   const original = readFileSync('index.html', 'utf8');
