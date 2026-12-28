@@ -3,10 +3,10 @@ import { categoryOf, type Category } from './categories';
 import { distance, type LngLat } from './geo';
 import type { Place } from './place';
 
-interface Element { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }
+interface Element { type: string; id: number; timestamp?: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }
 
 export const nearbyQuery = (cat: Category, [w, s, e, n]: [number, number, number, number]) =>
-  `[out:json][timeout:20];(${cat.tags.map(([k, v]) => `nwr["${k}"="${v}"](${s},${w},${n},${e});`).join('')});out center tags 80;`;
+  `[out:json][timeout:20];(${cat.tags.map(([k, v]) => `nwr["${k}"="${v}"](${s},${w},${n},${e});`).join('')});out center meta 200;`;
 
 export function toPlaces(elements: Element[], cat: Category, from: LngLat): Place[] {
   return elements.flatMap((el) => {
@@ -16,7 +16,8 @@ export function toPlaces(elements: Element[], cat: Category, from: LngLat): Plac
     if (tags.access === 'private') return [];
     const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
     return [{ lon, lat, name: tags.name ?? tags.brand ?? cat.label.replace(/s$/, ''), category: categoryOf(tags)?.id ?? cat.id,
-      detail: [street, tags['addr:city']].filter(Boolean).join(', ') || undefined, tags }];
+      detail: [street, tags['addr:city']].filter(Boolean).join(', ') || undefined, tags,
+      osm: { type: el.type as 'node' | 'way' | 'relation', id: el.id, date: el.timestamp, tags } }];
   }).sort((a, b) => distance(from, [a.lon, a.lat]) - distance(from, [b.lon, b.lat]));
 }
 

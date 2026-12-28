@@ -202,6 +202,26 @@ await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, cont
   assert.equal(await page.isVisible('#guide'), false);
 });
 
+await run('filtres précis et réponse sur place', {}, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
+  await page.locator('.result').first().waitFor();
+  await page.getByRole('button', { name: 'Terrasse' }).click();
+  assert.match(await page.locator('#sheet').innerText(), /0 Oui · 4 à vérifier/);
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  const terrace = page.getByRole('group', { name: 'Il y a une terrasse ?' });
+  await terrace.getByRole('button', { name: 'Oui' }).dispatchEvent('click');
+  assert.match(await page.locator('.criteria').innerText(), /Votre réponse : Oui/);
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await shot(page, '25-criteres');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByText(/1 Oui · 3 à vérifier/).waitFor();
+  await settle(page);
+  await shot(page, '26-filtre');
+});
+
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);

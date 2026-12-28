@@ -8,9 +8,10 @@ export interface PlaceInfo {
   openingHours?: string;
   cuisine?: string;
   address?: string;
+  osm?: import('./filters/criteria').Osm;
 }
 
-interface OverpassElement { tags?: Record<string, string | undefined> }
+interface OverpassElement { type?: string; id?: number; timestamp?: string; tags?: Record<string, string | undefined> }
 
 const text = (v: string | undefined) => v?.trim() || undefined;
 
@@ -54,7 +55,7 @@ export function pickElement(elements: OverpassElement[], name?: string): Overpas
 }
 
 const query = (lon: number, lat: number) =>
-  `[out:json][timeout:10];(node(around:60,${lat},${lon})[name];way(around:60,${lat},${lon})[name];);out tags center 10;`;
+  `[out:json][timeout:10];(node(around:60,${lat},${lon})[name];way(around:60,${lat},${lon})[name];);out meta center 10;`;
 
 const cache = new Map<string, Promise<PlaceInfo | null>>();
 
@@ -67,7 +68,12 @@ export function fetchPlaceInfo(lon: number, lat: number, name?: string): Promise
       const res = await fetch(OVERPASS_URL, { method: 'POST', body: new URLSearchParams({ data: query(lon, lat) }) });
       if (!res.ok) return null;
       const data = (await res.json()) as { elements?: OverpassElement[] };
-      return toPlaceInfo(pickElement(data.elements ?? [], name)?.tags);
+      const el = pickElement(data.elements ?? [], name);
+      const info = toPlaceInfo(el?.tags);
+      // Le rattachement à OpenStreetMap n'est fait que sur un nom identique, pour ne pas mélanger deux lieux.
+      const same = !!name && !!el?.tags?.name && norm(el.tags.name) === norm(name);
+      if (!same || !el?.type || !el.id) return info;
+      return { ...info, osm: { type: el.type as 'node', id: el.id, date: el.timestamp, tags: el.tags! } };
     })().catch(() => null);
     cache.set(key, pending);
   }

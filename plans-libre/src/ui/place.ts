@@ -17,6 +17,7 @@ import type { Place } from '../place';
 import { icon, type IconName } from './icons';
 import { button, dialog, iconButton, row } from './kit';
 import { openSheet, sheetPadding } from './sheet';
+import { criteriaSection } from './criteria';
 import { back, push } from './nav-stack';
 import { haptic } from './haptics';
 
@@ -144,8 +145,12 @@ export function showPlace(place: Place, remove?: () => void) {
 
   const tabs = [['Aperçu', overview], ['Avis', reviewsPanel]] as const;
   const tabButtons = tabs.map(([label, panel], i) => h('button', { type: 'button', textContent: label, role: 'tab', 'aria-selected': String(i === 0),
-    onclick: () => { tabs.forEach(([, p], j) => { p.hidden = p !== panel; tabButtons[j]!.setAttribute('aria-selected', String(p === panel)); }); haptic('tap'); } }));
+    onclick: () => { criteria.hidden = panel !== overview; tabs.forEach(([, p], j) => { p.hidden = p !== panel; tabButtons[j]!.setAttribute('aria-selected', String(p === panel)); }); haptic('tap'); } }));
   if (!prefs.reviews) tabButtons[1]!.hidden = true;
+
+  const criteria = h('div', {});
+  // Les critères n'ont de sens que pour un lieu où l'on entre ou s'assoit.
+  const checkable = () => ['restaurant', 'cafe', 'bar', 'fastfood', 'hotel', 'courses', 'boulangerie', 'pharmacie', 'visiter', 'parc', 'toilettes', 'boutiques', 'vetements', 'chaussures', 'coiffeur', 'banque', 'hopital'].includes(place.category ?? '') || !!place.osm?.tags.amenity;
 
   let loaded = false;
   const enrich = async () => {
@@ -153,7 +158,7 @@ export function showPlace(place: Place, remove?: () => void) {
     loaded = true;
     if (prefs.details && !place.tags) {
       const extra = await fetchPlaceInfo(place.lon, place.lat, place.name);
-      if (extra) { info = extra; renderHeader(); }
+      if (extra) { info = extra; place.osm ??= extra.osm; renderHeader(); if (checkable()) criteria.replaceChildren(criteriaSection(place)); }
     }
     let images: { src: string; alt: string; href: string }[] = [];
     const addImages = (list: typeof images) => {
@@ -173,7 +178,8 @@ export function showPlace(place: Place, remove?: () => void) {
     name: 'place',
     show: () => {
       renderHeader();
-      openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), overview, reviewsPanel],
+      criteria.replaceChildren(...(checkable() ? [criteriaSection(place)] : []));
+      openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), criteria, overview, reviewsPanel],
         { snap: 'half', peek: 200, header: h('div', { className: 'place-head' }, h('div', {}, title, rating, meta), iconButton('close', 'Fermer', back, 'round')) });
       marker?.remove();
       // Lieu connu : son icône grandit. Adresse ou repère sans icône : épingle rouge.

@@ -305,3 +305,16 @@ body:is([data-screen='hike'], [data-screen='trail']) #btn-directions { display: 
 body:has(#guide-bottom .rando) #guide-bottom { display: block; }
 #guide-bottom .rando { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 #guide-bottom .rando .eta { grid-column: 1 / -1; text-align: center; }
+
+/* Critères */
+.criteria { padding: 0 16px; }
+.criterion { border-top: 1px solid var(--line); padding: 8px 0; }
+.criterion-head { display: flex; justify-content: space-between; gap: 8px; }
+.criterion .chips { flex-wrap: wrap; padding-left: 0; }
+.state.oui { color: #188038; }
+.state.non { color: var(--danger); }
+.state.verifier { color: var(--muted); }
+.conflict { color: #b06000; font-size: .85rem; }
+.result.grey { opacity: .55; }
+.result-pin.grey { filter: grayscale(1); opacity: .7; }
+.chip[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); }
