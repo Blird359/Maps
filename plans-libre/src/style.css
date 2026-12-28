@@ -333,3 +333,18 @@ textarea.note { width: 100%; box-sizing: border-box; font: inherit; color: inher
 .shadow-bar div { display: flex; justify-content: space-between; align-items: center; }
 .shadow-bar input { width: 100%; }
 .rec { position: fixed; z-index: 29; left: 50%; transform: translateX(-50%); top: calc(8px + env(safe-area-inset-top)); border: 0; border-radius: 99px; padding: 8px 14px; background: #d93025; color: #fff; font: 600 14px system-ui; box-shadow: 0 2px 10px #0006; }
+
+/* Globe : l'espace autour de la Terre */
+#map { background: radial-gradient(circle at 50% 45%, #1b2a4a, #05070f 75%); }
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px 14px 10px; }
+.preset { display: grid; gap: 6px; justify-items: center; font-size: .8rem; }
+.preset .preview { width: 100%; aspect-ratio: 1; border-radius: 14px; box-shadow: inset 0 0 0 1px #0002; }
+.preset[aria-pressed='true'] .preview { outline: 3px solid var(--accent); outline-offset: 2px; }
+.preset[aria-pressed='true'] { font-weight: 600; }
+.preview.explorer { background: linear-gradient(115deg, transparent 44%, #ffe066 45% 55%, transparent 56%), linear-gradient(20deg, transparent 62%, #7ecbf2 63%), linear-gradient(#b9e4a6, #b9e4a6) left top / 45% 45% no-repeat, #f4f1ea; }
+.preview.satellite { background: radial-gradient(circle at 30% 35%, #5d7a43 0 25%, transparent 26%), radial-gradient(circle at 75% 30%, #7a6a4f 0 20%, transparent 21%), linear-gradient(160deg, transparent 58%, #1f4d6e 59%), #3c5432; }
+.preview.transports { background: linear-gradient(90deg, transparent 30%, #1565c0 31% 41%, transparent 42%), linear-gradient(35deg, transparent 45%, #8e24aa 46% 55%, transparent 56%), radial-gradient(circle at 36% 52%, #fff 0 8%, #222 9% 11%, transparent 12%), #eceff3; }
+.preview.manuel { background: linear-gradient(#777 0 0) 50% 32% / 60% 3px no-repeat, linear-gradient(#777 0 0) 50% 50% / 60% 3px no-repeat, linear-gradient(#777 0 0) 50% 68% / 60% 3px no-repeat, #8882; }
+.chips.tiles { flex-wrap: wrap; padding: 4px 14px 10px; }
+.chips.tiles .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
+.gestures { white-space: pre-line; margin: 6px 16px; line-height: 1.7; }

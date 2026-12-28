@@ -38,7 +38,9 @@ export function setDriving(on: boolean, snapper: ((p: LngLat) => LngLat) | null 
 const targetHeading = () =>
   lastFix && lastFix.heading !== null && lastFix.speed > 1.5 ? lastFix.heading : (prefs.compass ? compass : null) ?? lastFix?.heading ?? null;
 
-const useCar = () => prefs.vehicle === 'voiture' && (driving || prefs.alwaysCar);
+// Vue de loin, un simple point : la voiture couvrirait des quartiers entiers (et le globe déforme le modèle).
+export const CAR_MIN_ZOOM = 13;
+const useCar = () => prefs.vehicle === 'voiture' && (driving || prefs.alwaysCar) && map.getZoom() >= CAR_MIN_ZOOM;
 const TINTS = { modele: null, bleu: [0.1, 0.45, 0.91], rouge: [0.85, 0.19, 0.15], blanc: [0.95, 0.96, 0.98], noir: [0.14, 0.15, 0.17] } as const;
 const SIZES = { petit: 46, normal: 64, grand: 86 } as const;
 
@@ -189,6 +191,7 @@ export function follow(m: FollowMode) {
 }
 
 export function initLocation() {
+  map.on('zoomend', () => render());
   onStyle(() => {
     map.addSource('accuracy', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'accuracy-fill', type: 'fill', source: 'accuracy', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.16 } });

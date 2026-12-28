@@ -1,10 +1,11 @@
 import './style.css';
 import { $, h, toast } from './dom';
 import { initAppearance, prefs, setPref } from './prefs';
-import { createMap, map, set3d, is3d, on3d, satelliteAvailable } from './map';
+import { createMap, map, set3d, is3d, on3d } from './map';
 import { cycleFollow, initLocation, lastFix, onModeChange, startWatching } from './location';
 import { drawCar, showCar } from './ui/car';
-import { initShadows, shadowsOn, toggleShadows } from './ui/shadows';
+import { initShadows } from './ui/shadows';
+import { showLayers } from './ui/layers';
 import { initTrips } from './ui/trips';
 import { initPwa } from './pwa';
 import { folders, initPlaces } from './places';
@@ -12,7 +13,7 @@ import { initPoiLayer } from './poi-layer';
 import { bestPoi, poiDetail } from './poi';
 import { CATEGORIES, categoryOf } from './categories';
 import { icon, iconSvg, type IconName } from './ui/icons';
-import { dialog, toggle, segmented } from './ui/kit';
+import { dialog } from './ui/kit';
 import { closeSheet, initSheet } from './ui/sheet';
 import { back, current, onHome, reset } from './ui/nav-stack';
 import { catBadge, initSearch, openSearch } from './ui/search';
@@ -115,16 +116,7 @@ const needle = () => {
 map.on('rotate', needle);
 map.on('pitch', needle);
 compass.onclick = () => { haptic(); map.easeTo({ bearing: 0, pitch: is3d ? 55 : 0, duration: 350 }); };
-$('btn-layers').onclick = () => {
-  haptic();
-  dialog('Type de carte',
-    segmented('Fond', [['auto', 'Auto'], ['vif', 'Vif'], ['doux', 'Doux'], ['sombre', 'Sombre'], ['contraste', 'Contraste']], prefs.mapStyle, (v) => setPref('mapStyle', v)),
-    toggle('Vue satellite', prefs.satellite, (v) => { setPref('satellite', v); if (v && !satelliteAvailable()) toast('Photos aériennes disponibles en France et en Espagne.'); }),
-    toggle('Relief', prefs.hillshade, (v) => setPref('hillshade', v)),
-    toggle('Vue 3D', is3d, (v) => set3d(v)),
-    toggle('Soleil et ombres', shadowsOn(), toggleShadows),
-    segmented('Lieux affichés', [['aucun', 'Aucun'], ['peu', 'Peu'], ['beaucoup', 'Beaucoup']], prefs.poi, (v) => setPref('poi', v)));
-};
+$('btn-layers').onclick = () => { haptic(); showLayers(); };
 
 // Toucher la carte : lieu, point enregistré ; appui long : repère.
 const free = () => ['home', 'place', 'saved', 'results', 'hike'].includes(current());

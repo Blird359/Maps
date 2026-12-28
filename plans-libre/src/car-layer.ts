@@ -1,7 +1,6 @@
 /** Voiture réellement en 3D : couche WebGL dans la scène MapLibre (suit inclinaison, rotation, zoom). */
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MlMap } from 'maplibre-gl';
 import { loadCarModel, type CarModel } from './gltf';
-import { metersPerPixel } from './geo';
 
 export interface CarState { lon: number; lat: number; heading: number; pixels: number; tint: [number, number, number] | null }
 
@@ -34,6 +33,17 @@ export function multiply(a: ArrayLike<number>, b: ArrayLike<number>): number[] {
     for (let row = 0; row < 4; row++)
       out[col * 4 + row] = a[row]! * b[col * 4]! + a[4 + row]! * b[col * 4 + 1]! + a[8 + row]! * b[col * 4 + 2]! + a[12 + row]! * b[col * 4 + 3]!;
   return out;
+}
+
+/** Pixels à l'écran par unité Mercator autour d'un point ; null s'il est derrière la caméra. */
+export function pixelsPerUnit(m: ArrayLike<number>, [x, y, z]: [number, number, number], width: number, height: number, probe: number) {
+  const screen = (px: number, py: number) => {
+    const w = m[3]! * px + m[7]! * py + m[11]! * z + m[15]!;
+    return w > 0 ? [((m[0]! * px + m[4]! * py + m[8]! * z + m[12]!) / w) * (width / 2), ((m[1]! * px + m[5]! * py + m[9]! * z + m[13]!) / w) * (height / 2)] : null;
+  };
+  const o = screen(x, y), east = screen(x + probe, y), north = screen(x, y - probe);
+  if (!o || !east || !north) return null;
+  return Math.max(Math.hypot(east[0]! - o[0]!, east[1]! - o[1]!), Math.hypot(north[0]! - o[0]!, north[1]! - o[1]!)) / probe;
 }
 
 export function createCarLayer(getState: () => CarState | null): CustomLayerInterface {
@@ -119,11 +129,16 @@ export function createCarLayer(getState: () => CarState | null): CustomLayerInte
 
       const elevation = map.queryTerrainElevation([state.lon, state.lat]) ?? 0;
       const origin = MercatorCoordinate.fromLngLat([state.lon, state.lat], elevation);
-      const meters = (state.pixels * metersPerPixel(state.lat, map.getZoom())) / length;
-      const scale = meters * origin.meterInMercatorCoordinateUnits();
+      // La taille est mesurée à l'écran : ni le zoom, ni l'inclinaison, ni le relief ne la font grossir.
+      const projection = args.defaultProjectionData.mainMatrix as unknown as number[];
+      const canvas = map.getCanvas();
+      const perUnit = pixelsPerUnit(projection, [origin.x, origin.y, origin.z ?? 0], canvas.clientWidth, canvas.clientHeight,
+        10 * origin.meterInMercatorCoordinateUnits());
+      if (!perUnit) return;
+      const scale = state.pixels / (perUnit * length);
       const local = modelMatrix(origin.x, origin.y, (origin.z ?? 0) - floor * scale, scale, state.heading);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, 'uMatrix'), false,
-        new Float32Array(multiply(args.defaultProjectionData.mainMatrix as unknown as number[], local)));
+        new Float32Array(multiply(projection, local)));
       const n = modelMatrix(0, 0, 0, 1, state.heading);
       gl.uniformMatrix3fv(gl.getUniformLocation(program, 'uNormal'), false,
         new Float32Array([n[0]!, n[1]!, n[2]!, n[4]!, n[5]!, n[6]!, n[8]!, n[9]!, n[10]!]));

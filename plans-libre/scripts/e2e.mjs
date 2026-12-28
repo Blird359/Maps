@@ -109,6 +109,12 @@ await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url })
   assert.match(await page.locator('#guide').innerText(), /Tournez à droite/);
   assert.ok(await page.evaluate(() => window.__map.getPitch() > 45 && !!window.__map.getLayer('car-3d')));
   await shot(page, '08-guidage');
+  // La voiture garde la même taille quand on zoome très fort ou qu'on recule.
+  for (const z of [20, 14]) {
+    await page.evaluate((z) => window.__map.jumpTo({ zoom: z }), z);
+    await settle(page, 1200);
+    await shot(page, `08-voiture-z${z}`);
+  }
   await page.getByRole('button', { name: 'Quitter' }).click();
   await settle(page, 1000);
   assert.equal(await page.evaluate(async () => (await window.__map.getSource('route').getData()).features.length), 0, 'plus de trait bleu');
@@ -307,12 +313,56 @@ await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page
   await page.reload();
   await settle(page, 2500);
   await page.click('#btn-layers');
-  await page.getByRole('switch', { name: 'Soleil et ombres' }).dispatchEvent('click');
+  await page.locator('.preset', { hasText: 'Manuel' }).click();
+  await page.locator('.dialog').getByRole('button', { name: 'Soleil et ombres' }).click();
   await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
   await page.locator('.shadow-bar input').fill('600');
   await settle(page, 1500);
   await shot(page, '33-ombres');
   assert.ok(await page.evaluate(async () => (await window.__map.getSource('shadows').getData()).features.length > 0), 'ombres calculées');
+});
+
+await run('fonds de carte, globe et gestes', {}, async ({ page, context, url }) => {
+  await page.goto(url + HERE);
+  await settle(page, 2500);
+  const has = (id) => page.evaluate((id) => !!window.__map.getLayer(id), id);
+  await page.click('#btn-layers');
+  await settle(page, 600);
+  await shot(page, '34-fonds');
+  assert.equal(await page.locator('.dialog [role=switch]').count(), 0, 'plus d’interrupteurs');
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await settle(page);
+  assert.ok(await has('transit-rail'));
+  await page.locator('.preset', { hasText: 'Satellite' }).click();
+  await settle(page);
+  assert.equal(await has('transit-rail'), false);
+  assert.ok(await has('pnoa-canarias') || await page.evaluate(() => window.__map.getStyle().layers.some((l) => l.id.startsWith('pnoa'))), 'photos aériennes');
+  await page.locator('.preset', { hasText: 'Manuel' }).click();
+  await shot(page, '35-manuel');
+  await page.locator('.preset', { hasText: 'Explorer' }).click();
+  // Tirer la fenêtre vers le bas la ferme.
+  const cdp = await context.newCDPSession(page);
+  const swipe = async (x, from, to) => {
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + ((to - from) * i) / 8);
+    await touch('touchEnd', to);
+  };
+  const head = await page.locator('.dialog-head').boundingBox();
+  await swipe(head.x + 60, head.y + 20, head.y + 320);
+  await page.locator('.dialog').waitFor({ state: 'detached' });
+  // De même pour le panneau du bas.
+  await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
+  await page.locator('.result').first().waitFor();
+  await settle(page);
+  const sheet = await page.locator('#sheet-header').boundingBox();
+  await swipe(sheet.x + 80, sheet.y + 20, page.viewportSize().height - 5);
+  await page.locator('#sheet').waitFor({ state: 'hidden', timeout: 5000 });
+  // Terre ronde quand on recule.
+  await page.evaluate(() => window.__map.jumpTo({ center: [-16, 28], zoom: 1.6 }));
+  await settle(page, 2500);
+  assert.equal(await page.evaluate(() => window.__map.getProjection().type), 'globe');
+  await shot(page, '36-globe');
 });
 
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {

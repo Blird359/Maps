@@ -1,5 +1,5 @@
 import {
-  AttributionControl, Map as MlMap, NavigationControl, ScaleControl, setWorkerUrl, type IControl,
+  AttributionControl, Map as MlMap, type FilterSpecification, NavigationControl, ScaleControl, setWorkerUrl, type IControl,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -45,6 +45,11 @@ export function createMap(container: string) {
     styleHooks.forEach((fn) => fn());
     applyLayers();
   });
+  map.on('pitchend', (e) => {
+    if (!(e as { originalEvent?: unknown }).originalEvent) return;
+    if (map.getPitch() > 25 && !is3d) set3d(true, false);
+    else if (map.getPitch() < 5 && is3d) set3d(false, false);
+  });
   map.on('moveend', () => {
     settings.set('view', { center: map.getCenter().toArray(), zoom: map.getZoom() });
     syncSatellite();
@@ -82,7 +87,7 @@ function applyPref(key: keyof Prefs) {
     if (key === 'units' && scale) { map.removeControl(scale); scale = null; }
     applyControls();
   }
-  if (['satellite', 'hillshade', 'buildings3d', 'poi'].includes(key)) applyLayers();
+  if (['satellite', 'transit', 'globe', 'hillshade', 'buildings3d', 'poi'].includes(key)) applyLayers();
 }
 
 function addSources() {
@@ -112,9 +117,29 @@ function syncSatellite() {
   }
 }
 
+/** Mode « Transports » : voies ferrées, métro, tramway et arrêts connus du fond de carte. */
+const TRANSIT = ['transit-rail', 'transit-stops', 'transit-names'];
+function syncTransit() {
+  if (!prefs.transit) return TRANSIT.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
+  if (map.getLayer('transit-rail')) return;
+  const before = map.getLayer('road-name') ? 'road-name' : undefined;
+  const stops: FilterSpecification = ['match', ['get', 'class'], ['railway', 'bus', 'ferry_terminal'], true, false];
+  map.addLayer({ id: 'transit-rail', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation',
+    filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['match', ['get', 'class'], 'transit', '#8e24aa', '#1565c0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.2, 12, 3.5, 18, 8] } }, before);
+  map.addLayer({ id: 'transit-stops', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 12, filter: stops,
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 17, 8], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff',
+      'circle-color': ['match', ['get', 'class'], 'bus', '#00897b', 'ferry_terminal', '#0277bd', '#1565c0'] } });
+  map.addLayer({ id: 'transit-names', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 14, filter: stops,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top' },
+    paint: { 'text-color': '#0d47a1', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+}
+
 export function applyLayers() {
   if (!ready) return;
   syncSatellite();
+  map.setProjection({ type: prefs.globe ? 'globe' : 'mercator' });
+  syncTransit();
   if (prefs.hillshade && !map.getLayer('hillshade'))
     map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: { 'hillshade-exaggeration': 0.35 } }, 'building');
   else if (!prefs.hillshade && map.getLayer('hillshade')) map.removeLayer('hillshade');
