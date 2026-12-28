@@ -2,7 +2,8 @@ import './style.css';
 import { $, h, toast } from './dom';
 import { initAppearance, prefs, setPref } from './prefs';
 import { createMap, map, set3d, is3d, on3d, satelliteAvailable } from './map';
-import { cycleFollow, initLocation, onModeChange } from './location';
+import { cycleFollow, initLocation, lastFix, onModeChange, startWatching } from './location';
+import { drawCar, showCar } from './ui/car';
 import { initPwa } from './pwa';
 import { folders, initPlaces } from './places';
 import { initPoiLayer } from './poi-layer';
@@ -57,9 +58,22 @@ $('btn-settings').onclick = () => showSettings();
 const chip = (id: string) => CATEGORIES.find((c) => c.id === id)!;
 $('categories').replaceChildren(
   h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showHike(); } }, icon('walk'), h('span', { textContent: 'Randonnée' })),
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showAround(); } }, icon('pin'), h('span', { textContent: 'Autour de moi' })),
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showCar(); } }, icon('car'), h('span', { textContent: 'Ma voiture' })),
   ...['restaurant', 'courses', 'parking', 'carburant', 'chaussures', 'cafe', 'pharmacie', 'hotel'].map((id) =>
     h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showResults(chip(id)); } }, catBadge(chip(id)), h('span', { textContent: chip(id).label }))),
   h('button', { type: 'button', className: 'chip', onclick: () => openSearch() }, icon('more'), h('span', { textContent: 'Plus' })));
+
+/** Services utiles autour de soi. */
+function showAround() {
+  const d = dialog('Autour de moi', h('div', { className: 'cat-grid' }, ...['eau', 'toilettes', 'banc', 'defibrillateur', 'recharge', 'refuge'].map((id) =>
+    h('button', { type: 'button', onclick: () => {
+      d.close();
+      if (lastFix) map.jumpTo({ center: [lastFix.lon, lastFix.lat], zoom: Math.max(14, map.getZoom()) });
+      showResults(chip(id));
+    } }, catBadge(chip(id)), h('span', { textContent: chip(id).label })))));
+  startWatching();
+}
 
 // Barre d'onglets.
 function tab(name: string) {
@@ -75,6 +89,7 @@ document.querySelectorAll<HTMLButtonElement>('#tabbar button').forEach((b) => (b
 }));
 tab('explore');
 resumeUpload();
+drawCar();
 
 // Boutons flottants.
 $('btn-locate').onclick = () => { haptic(); cycleFollow(); };

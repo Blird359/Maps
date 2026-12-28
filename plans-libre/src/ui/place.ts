@@ -18,6 +18,7 @@ import { icon, type IconName } from './icons';
 import { button, dialog, iconButton, row } from './kit';
 import { openSheet, sheetPadding } from './sheet';
 import { criteriaSection } from './criteria';
+import { parkAt } from './car';
 import { back, push } from './nav-stack';
 import { haptic } from './haptics';
 
@@ -120,7 +121,8 @@ export function showPlace(place: Place, remove?: () => void) {
       remove ? button('Retirer', remove, { icon: 'trash' }) : button('Enregistrer', () => chooseList(place), { icon: 'bookmark' }),
       ...(info?.phone && safePhone(info.phone) ? [h('a', { className: 'btn', href: `tel:${info.phone.replace(/[^\d+]/g, '')}` }, icon('phone'), h('span', { textContent: 'Appeler' }))] : []),
       ...(safeWebsite(info?.website) ? [h('a', { className: 'btn', href: info!.website!, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), h('span', { textContent: 'Site' }))] : []),
-      button('Partager', () => void share(place), { icon: 'share' }));
+      button('Partager', () => void share(place), { icon: 'share' }),
+      ...(place.name === 'Repère placé' ? [button('Voiture ici', () => parkAt(place.lon, place.lat), { icon: 'car' })] : []));
     const coords = `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
     overview.replaceChildren(
       ...(place.detail && !info?.address ? [row('pin', place.detail, null)] : []),

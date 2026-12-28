@@ -318,3 +318,13 @@ body:has(#guide-bottom .rando) #guide-bottom { display: block; }
 .result.grey { opacity: .55; }
 .result-pin.grey { filter: grayscale(1); opacity: .7; }
 .chip[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); }
+
+.arrival { margin: 4px 0; font-weight: 600; }
+.arrival.closed { color: #d93025; }
+.arrival.soon { color: #b06000; }
+.arrival.open { color: #188038; }
+.arrival.unknown { font-weight: 400; opacity: .7; }
+.car-pin { width: 34px; height: 34px; border-radius: 10px; border: 3px solid #fff; background: #1a73e8; color: #fff; font: 700 18px system-ui; box-shadow: 0 2px 8px #0006; }
+.car-photo { display: block; max-width: 100%; max-height: 40vh; border-radius: 12px; margin: 8px 0; }
+textarea.note { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 10px; padding: 8px; }
+.dialog { max-height: 85vh; overflow-y: auto; }

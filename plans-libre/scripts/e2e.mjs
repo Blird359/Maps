@@ -222,6 +222,44 @@ await run('filtres précis et réponse sur place', {}, async ({ page, url }) => 
   await shot(page, '26-filtre');
 });
 
+await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.click('#btn-locate');
+  await settle(page, 1500);
+  const chips = page.locator('#categories');
+  await chips.getByRole('button', { name: 'Ma voiture' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Mémoriser ma place' }).click();
+  await page.getByText(/Garée depuis/).waitFor();
+  await page.getByRole('textbox', { name: 'Note' }).fill('Niveau -2');
+  await page.locator('.dialog input[type=file]').setInputFiles('tests/fixtures/dem.png');
+  await page.locator('.car-photo:visible').waitFor();
+  await shot(page, '27-voiture');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  assert.equal(await page.locator('.car-pin').count(), 1);
+  await chips.getByRole('button', { name: 'Restaurants' }).dispatchEvent('click');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.getByText(/Ouvert à votre arrivée/).waitFor();
+  await page.locator('#sheet .handle').click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Arrêt' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Boulangeries' }).click();
+  await page.locator('.stops .row').first().waitFor();
+  await settle(page, 6000);
+  await shot(page, '28-arrets');
+  await page.locator('.stops .row').first().click();
+  await page.getByText(/Arrêt : /).waitFor();
+  await page.goto(url + HERE);
+  await page.reload();
+  await settle(page, 2000);
+  await chips.getByRole('button', { name: 'Autour de moi' }).dispatchEvent('click');
+  await shot(page, '29-autour');
+  await page.locator('.dialog').getByRole('button', { name: 'Fontaines' }).click();
+  await page.locator('.result').first().waitFor();
+});
+
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);
