@@ -1,8 +1,8 @@
 # Plans libre
 
-PWA de cartes en français, pensée d'abord pour l'iPhone : carte 3D, couches IGN
-(France et Espagne, Canaries comprises), points GPX/KML/CSV, recherche,
-itinéraires et guidage à l'écran. Aucun compte, aucun pistage.
+PWA de cartes en français, pensée d'abord pour l'iPhone : recherche par catégorie, fiches avec
+avis libres, itinéraires et guidage avec voiture 3D, cartes hors ligne, photos aériennes IGN
+(France et Espagne), points GPX/KML/CSV. Aucun compte, aucun pistage.
 
 ## Démarrer
 
@@ -66,8 +66,9 @@ Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
 | [Géoplateforme IGN](https://cartes.gouv.fr/) | Données publiques IGN | Limites exactes des tuiles WMTS non retrouvées : à confirmer |
 | [IGN Espagne / PNOA](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf) | CC-BY 4.0 | Attribution obligatoire sur la carte |
 | [Photon (komoot)](https://github.com/komoot/photon) | Serveur de démonstration | Usage raisonnable, sinon blocage ; héberger le sien pour du trafic |
-| [Overpass API](https://overpass-api.de) | Base de démonstration publique ; données OpenStreetMap (ODbL) | Requête limitée à 60 m autour des fiches consultées (description, site web, téléphone, horaires) ; héberger la sienne pour un usage soutenu. Pas de notes ni avis : absents d'OpenStreetMap |
+| [Overpass API](https://overpass-api.de) | Base de démonstration publique ; données OpenStreetMap (ODbL) | Requête limitée à 60 m autour des fiches consultées (description, site web, téléphone, horaires) ; héberger la sienne pour un usage soutenu. Aussi utilisé pour la recherche par catégorie |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Photos libre de droits (CC) de l'API Wikimedia | Recherche par nom du lieu ; auteur et licence affichés avec chaque photo, lien vers la page du fichier |
+| [Mangrove](https://mangrove.reviews) | Avis libres (CC BY 4.0) | Lecture seule, sans compte ; format de l'API non vérifié sur le serveur réel |
 | [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
 
 Pour un site public fréquenté, héberger Valhalla et Photon soi-même.
@@ -83,45 +84,41 @@ le modèle et le fichier est également disponible hors connexion. Voir
 [open-cairn](https://github.com/Plonk42/open-cairn) (AGPL) ont été consultés ;
 aucun code n'en a été copié.
 
-## Cache
+## Cache et cartes hors ligne
 
-Seules les tuiles réellement consultées sont gardées, 7 jours au plus, sans préchargement :
-800 (OpenFreeMap), 150 (relief), 600 (IGN France), 600 (PNOA). La limite est en nombre
-d'entrées, pas en octets ; le cache est vidé si le quota du navigateur est atteint.
-Les zones téléchargées pour le routage hors connexion sont stockées dans IndexedDB
-(stockage « zones ») et supprimables dans Fonds et couches.
+Les tuiles consultées sont gardées 7 jours au plus. « Hors ligne » permet de dessiner un
+rectangle et de télécharger les tuiles de cette zone (niveaux 0 à 14) : 3 000 tuiles,
+50 Mo et 4 requêtes simultanées au maximum, limites fixées par les
+[conditions d'OpenFreeMap](https://openfreemap.org/tos/). Le calcul d'itinéraire hors
+ligne est une option séparée. Le relief et les photos aériennes ne sont pas inclus.
 
 ## Vie privée
 
-Points, dossiers et réglages restent dans le navigateur. Les fournisseurs reçoivent ce qui
-est nécessaire à leur service (et l'adresse IP) : tuiles de la zone affichée, texte cherché
-avec le centre de la vue arrondi, départ et arrivée d'un itinéraire, coordonnées des fiches
-lieux consultées pour leur enrichissement via Overpass et leur nom envoyé à Wikimedia Commons
-pour la recherche de photos, emprise des zones téléchargées pour le routage hors connexion.
-
-Effacer les données du site dans le navigateur efface aussi les points : exporter de temps
-en temps. Sur iPhone, l'appli installée et Safari ont chacun leur propre stockage.
+Points, dossiers, historique et réglages restent dans le navigateur. Les fournisseurs reçoivent
+ce qui est nécessaire à leur service (et l'adresse IP) : tuiles affichées, texte cherché avec le
+centre de la vue arrondi, zone visible pour une recherche par catégorie (Overpass), départ et
+arrivée d'un itinéraire, position et nom d'un lieu consulté (Overpass, Wikimedia Commons,
+Mangrove). Chacun de ces enrichissements se coupe dans Réglages → Confidentialité. Google et
+Tripadvisor ne reçoivent rien tant qu'on ne touche pas leur lien. Leurs notes ne sont pas
+affichées dans l'application : les conditions de Google interdisent de montrer ses données
+sur une autre carte que la sienne.
 
 ## Utilisation
 
-- Appui long (ou clic droit) sur la carte : point libre, à enregistrer ou à rejoindre.
-- Toucher un point enregistré, un tracé ou un lieu de la carte (magasin, restaurant…) : sa fiche,
-  avec itinéraire, départ d'ici et enregistrement dans un dossier.
-- « Partir d'ici » : aperçu d'un itinéraire depuis un autre point que sa position.
+- Barre de recherche et catégories en haut ; panneau du bas à trois hauteurs, glissable.
+- Appui long (ou clic droit) : placer un repère. Toucher un lieu : sa fiche.
 - Bouton position : suivi, puis suivi orienté selon le cap.
-- Hors connexion : « Télécharger la zone affichée » dans Fonds et couches (routes OSM
-  via Overpass, stockées sur l'appareil), puis cochez « Itinéraire hors connexion »
-  dans l'itinéraire — automatique si vous êtes hors ligne. En voiture, un marqueur
-  voiture 3D suit le cap pendant le guidage.
+- Onglet « Hors ligne » → « Sélectionner une zone » → dessiner le rectangle → Télécharger.
 
 ## Limites connues
 
 - Les tests utilisent des **tuiles et réponses simulées**, dans Chrome. Rien n'a été testé
   avec les vrais serveurs, ni sur Safari ou un appareil réel.
-- Guidage à l'écran uniquement : pas de voix, et il s'arrête si l'écran est verrouillé.
-- Emprises France/Espagne simplifiées : près des frontières, l'activation est approximative.
-- Routage hors connexion simplifié : sens unique basique, pas de restrictions de
-  circulation ni d'évitements, consignes approximatives ; zones limitées à 10 000 routes.
+- Vibrations : Android, et iPhone jusqu'à iOS 26.4 (Apple a fermé le contournement ensuite).
+- Guidage : la voix utilise celle du navigateur ; il s'arrête si l'écran est verrouillé.
+- Horaires : seules les écritures OpenStreetMap courantes sont interprétées.
+- Emprises France/Espagne simplifiées pour les photos aériennes.
+- Routage hors connexion simplifié : sens unique basique, pas de restrictions ni d'évitements.
 
 ## Licence
 

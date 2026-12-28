@@ -1,5 +1,6 @@
 import { PHOTON_URL } from './config';
-import type { Place } from './ui-place';
+import { categoryOf } from './categories';
+import type { Place } from './place';
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] };
@@ -11,7 +12,8 @@ export function toPlace({ geometry, properties: p }: PhotonFeature): Place {
   const name = p.name || street || p.city || 'Lieu sans nom';
   const detail = [p.name ? street : '', [p.postcode, p.city].filter(Boolean).join(' '), p.state, p.country]
     .filter((x) => x && x !== name);
-  return { lon: geometry.coordinates[0], lat: geometry.coordinates[1], name, detail: [...new Set(detail)].join(', ') };
+  return { lon: geometry.coordinates[0], lat: geometry.coordinates[1], name, detail: [...new Set(detail)].join(', '),
+    category: p.osm_key && p.osm_value ? categoryOf({ [p.osm_key]: p.osm_value })?.id : undefined };
 }
 
 export async function photon(query: string, near: { lng: number; lat: number }, zoom: number, signal: AbortSignal): Promise<Place[]> {

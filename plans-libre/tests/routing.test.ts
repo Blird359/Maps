@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mockRoute } from '../scripts/mocks.mjs';
 import { formatDistance, formatDuration, parseRoute } from '../src/routing';
 import { createTracker } from '../src/guidance';
-import { toPlace } from '../src/search';
+import { toPlace } from '../src/photon';
 
 const route = parseRoute(mockRoute([{ lon: -16.2518, lat: 28.4636 }, { lon: -16.248, lat: 28.467 }]), 'pedestrian');
 
@@ -20,12 +20,12 @@ describe('itinéraire', () => {
 describe('guidage', () => {
   const track = createTracker(route);
   it('annonce la prochaine manœuvre', () => {
-    const p = track([-16.2508, 28.4636]);
-    expect(p.instruction).toContain('Tournez à gauche');
+    const p = track([-16.2518, 28.464]);
+    expect(p.instruction).toContain('Tournez à droite');
     expect(p.toManeuver).toBeGreaterThan(200);
     expect(p.offRoute).toBeLessThan(2);
   });
-  it('détecte la sortie de l’itinéraire', () => expect(track([-16.2508, 28.4656]).offRoute).toBeGreaterThan(100));
+  it('détecte la sortie de l’itinéraire', () => expect(track([-16.2538, 28.464]).offRoute).toBeGreaterThan(100));
   it('détecte l’arrivée', () => expect(track([-16.248, 28.467]).arrived).toBe(true));
 });
 

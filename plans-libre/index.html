@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Plans libre</title>
     <meta name="description" content="Carte 3D, couches IGN, points et itinéraires. Sans compte ni pistage." />
-    <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#101827" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c2128" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Plans" />
@@ -15,12 +15,10 @@
     <script>
       // Applique le thème mémorisé avant le premier rendu pour éviter un flash de couleur.
       try {
-        var prefs = JSON.parse(localStorage.getItem('plans.theme') || 'null') || {};
-        var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var mode = prefs.mode === 'light' || prefs.mode === 'dark' ? prefs.mode : systemDark ? 'dark' : 'light';
-        document.documentElement.dataset.themeStyle = typeof prefs.style === 'string' ? prefs.style : 'moderne';
-        document.documentElement.dataset.themeMode = mode;
-      } catch (e) { /* stockage indisponible : thème par défaut */ }
+        var p = JSON.parse(localStorage.getItem('plans.prefs') || 'null') || {};
+        var dark = p.theme === 'dark' || (p.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) { /* stockage indisponible */ }
     </script>
     <link rel="icon" href="./icons/favicon.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -59,64 +57,67 @@
     <link rel="apple-touch-startup-image" href="./splash/1024x1366@2-dark.png" media="(prefers-color-scheme: dark) and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <!-- splash:end -->
   </head>
-  <body>
+  <body data-screen="home">
     <main id="map" aria-label="Carte"></main>
 
-    <header id="app-header">
-      <div class="brand card">
-        <span id="brand-icon" class="brand-mark" data-icon="logo"></span>
-        <span class="brand-copy">
-          <span class="brand-title">Plans <b>libre</b></span>
-          <span class="brand-tagline">CARTE · ITINÉRAIRES · LIBERTÉ</span>
-        </span>
+    <div id="top">
+      <div class="searchbox">
+        <button id="search-open" type="button" aria-label="Rechercher un lieu"><span data-icon="search"></span><span id="search-label">Rechercher ici</span></button>
+        <button id="btn-settings" type="button" aria-label="Réglages" data-icon="settings"></button>
       </div>
-      <div class="header-badge card"><span class="status-dot"></span><span>100 % libre</span></div>
-    </header>
+      <div id="categories" class="chips scroll-x" aria-label="Catégories"></div>
+    </div>
+    <div id="search-area" hidden></div>
+    <div id="route-top" hidden></div>
+    <div id="guide" hidden></div>
+    <div id="guide-live" class="sr-only" aria-live="polite"></div>
+
+    <div id="side">
+      <button id="btn-layers" type="button" class="fab small" aria-label="Type de carte" data-icon="layers"></button>
+      <button id="btn-3d" type="button" class="fab small" aria-label="Vue 3D" aria-pressed="false">3D</button>
+      <button id="btn-compass" type="button" class="fab small" aria-label="Remettre le nord en haut" hidden><span class="needle"></span></button>
+    </div>
+    <div id="fabs">
+      <button id="btn-locate" type="button" class="fab" aria-label="Ma position" data-mode="off" data-icon="locate"></button>
+      <button id="btn-directions" type="button" class="fab primary" aria-label="Itinéraire" data-icon="directions"></button>
+    </div>
+    <button id="recenter" type="button" class="btn" hidden><span data-icon="navigation"></span><span>Recentrer</span></button>
 
     <div id="banners">
-      <div id="offline" class="card banner" role="status" hidden><span data-icon="offline"></span>Hors connexion : seules les zones déjà consultées peuvent s'afficher. Recherche et itinéraires indisponibles.</div>
-      <div id="update" class="card banner" role="status" hidden>
-        <span data-icon="update"></span><span>Une nouvelle version est prête.</span>
-        <button id="update-now" class="primary">Mettre à jour</button>
-        <button id="update-later">Plus tard</button>
+      <div id="offline" class="banner" role="status" hidden>Hors connexion : zones téléchargées et déjà consultées uniquement.</div>
+      <div id="update" class="banner" role="status" hidden>
+        <span>Une nouvelle version est prête.</span>
+        <button id="update-now" type="button" class="btn primary">Mettre à jour</button>
+        <button id="update-later" type="button" class="btn">Plus tard</button>
       </div>
-      <div id="guide" class="card" hidden></div>
-      <div id="guide-live" class="sr-only" aria-live="polite"></div>
     </div>
 
-    <nav id="tools" aria-label="Outils">
-      <button id="btn-layers" class="tool-button" aria-label="Fonds et couches"><span class="tool-icon" data-icon="layers"></span><span class="tool-label">Couches</span></button>
-      <button id="btn-3d" class="tool-button" aria-label="Passer en vue 3D" aria-pressed="false"><span class="tool-icon" data-icon="cube"></span><span class="button-label tool-label">3D</span></button>
-      <button id="btn-north" class="tool-button" aria-label="Remettre le nord en haut"><span class="tool-icon" data-icon="north"></span><span class="tool-label">Nord</span></button>
-      <button id="btn-locate" class="tool-button" aria-label="Ma position" data-mode="off"><span class="tool-icon" data-icon="locate"></span><span class="tool-label">Position</span></button>
-      <button id="btn-places" class="tool-button" aria-label="Mes points"><span class="tool-icon" data-icon="places"></span><span class="tool-label">Mes points</span></button>
-      <button id="btn-theme" class="tool-button" aria-label="Changer de thème"><span id="theme-icon" class="tool-icon" data-icon="moon"></span><span class="tool-label">Thème</span></button>
-      <button id="btn-settings" class="tool-button" aria-label="Réglages"><span class="tool-icon" data-icon="settings"></span><span class="tool-label">Réglages</span></button>
-      <button id="install" class="pill" hidden><span data-icon="install"></span><span>Installer</span></button>
+    <section id="sheet" aria-label="Détails" hidden>
+      <div id="sheet-header"></div>
+      <div id="sheet-body"></div>
+    </section>
+    <div id="guide-bottom" hidden></div>
+
+    <nav id="tabbar" aria-label="Navigation principale">
+      <button type="button" data-tab="explore"><span data-icon="explore"></span><span>Explorer</span></button>
+      <button type="button" data-tab="saved"><span data-icon="bookmark"></span><span>Enregistrés</span></button>
+      <button type="button" data-tab="offline"><span data-icon="offline"></span><span>Hors ligne</span></button>
+      <button type="button" data-tab="settings"><span data-icon="settings"></span><span>Réglages</span></button>
     </nav>
 
-    <div id="toast" class="card" role="status" hidden></div>
+    <div id="search-page" class="page" hidden></div>
+    <div id="settings-page" class="page" hidden></div>
+    <div id="draw" hidden></div>
+    <div id="toast" role="status" hidden></div>
 
-    <section id="sheet" class="card" aria-label="Recherche et détails">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <form id="search-form" role="search" autocomplete="off">
-        <span class="search-icon" data-icon="search"></span>
-        <input id="search" type="search" placeholder="Rechercher un lieu, une adresse…" aria-label="Rechercher" enterkeyhint="search" />
-        <span class="search-kicker">EXPLORER</span>
-      </form>
-      <div id="panel" hidden></div>
-    </section>
-
-    <div id="ios-guide" class="card" role="dialog" aria-labelledby="ios-title" hidden>
-      <span class="ios-icon" data-icon="install"></span>
+    <div id="ios-guide" role="dialog" aria-labelledby="ios-title" hidden>
       <h2 id="ios-title">Installer sur l'écran d'accueil</h2>
-      <p>Plans libre, directement depuis Safari.</p>
       <ol>
         <li>Touchez <b>Partager</b> <span class="inline-icon" data-icon="share"></span> dans Safari (parfois dans le menu <b>…</b>).</li>
-        <li>Faites défiler, puis choisissez <b>Sur l'écran d'accueil</b>.</li>
+        <li>Choisissez <b>Sur l'écran d'accueil</b>.</li>
         <li>Touchez <b>Ajouter</b>.</li>
       </ol>
-      <button id="ios-guide-close" class="primary"><span data-icon="check"></span>Compris</button>
+      <button id="ios-guide-close" type="button" class="btn primary">Compris</button>
     </div>
 
     <script type="module" src="./src/main.ts"></script>

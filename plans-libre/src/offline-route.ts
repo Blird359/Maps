@@ -213,7 +213,7 @@ export async function computeOfflineRoute(from: LonLat, to: LonLat, mode: Mode):
   let zones: ZoneData[];
   try { zones = await listZones(); } catch { throw new Error('Stockage local indisponible.'); }
   const zone = zones.find((z) => contains(z, from) && contains(z, to));
-  if (!zone) throw new Error('Zone hors connexion requise : téléchargez-la dans « Fonds et couches ».');
+  if (!zone) throw new Error('Zone hors connexion requise : dessinez-la dans « Hors ligne ».');
   const key = `${zone.id}:${mode}`;
   const graph = graphCache.get(key) ?? buildGraph(zone.ways, mode);
   graphCache.set(key, graph);

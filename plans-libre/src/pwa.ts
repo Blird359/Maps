@@ -9,6 +9,17 @@ export const isStandalone = () =>
 export const isIos = (ua = navigator.userAgent, touch = navigator.maxTouchPoints) =>
   /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
 
+let deferred: InstallPrompt | null = null;
+
+export async function install() {
+  if (deferred) {
+    await deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+  } else if (isIos()) $('ios-guide').hidden = false;
+  else toast('Ouvrez le menu du navigateur puis « Installer l’application ».', 5000);
+}
+
 export function initPwa() {
   const update = registerSW({
     onNeedRefresh() {
@@ -16,34 +27,17 @@ export function initPwa() {
       $('update-now').onclick = () => void update(true);
       $('update-later').onclick = () => ($('update').hidden = true);
     },
-    onOfflineReady() { toast('Interface disponible hors connexion.'); },
+    onOfflineReady() { toast('Application disponible hors connexion.'); },
   });
-
   const online = () => ($('offline').hidden = navigator.onLine);
   addEventListener('online', online);
   addEventListener('offline', online);
   online();
-
-  if (isStandalone()) return;
-
-  let deferred: InstallPrompt | null = null;
-  addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferred = e as InstallPrompt;
-    $('install').hidden = false;
-  });
-  addEventListener('appinstalled', () => { $('install').hidden = true; });
-  $('install').onclick = async () => {
-    if (!deferred) return;
-    await deferred.prompt();
-    await deferred.userChoice;
-    deferred = null;
-    $('install').hidden = true;
-  };
-
-  if (isIos() && !settings.get('iosGuideSeen', false)) $('ios-guide').hidden = false;
   $('ios-guide-close').onclick = () => {
     $('ios-guide').hidden = true;
     settings.set('iosGuideSeen', true);
   };
+  if (isStandalone()) return;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e as InstallPrompt; });
+  if (isIos() && !settings.get('iosGuideSeen', false)) $('ios-guide').hidden = false;
 }
