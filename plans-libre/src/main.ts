@@ -20,6 +20,10 @@ import { openFeature, showSaved } from './ui/saved';
 import { initOffline, showOffline } from './ui/offline';
 import { showSettings } from './ui/settings';
 import { haptic } from './ui/haptics';
+import { initHikeLayers } from './hike/layers';
+import { initTrailMap } from './ui/trail-map';
+import { initFollow } from './ui/follow';
+import { showHike } from './ui/hike';
 
 initAppearance();
 initPwa();
@@ -38,6 +42,9 @@ initPlaces();
 initDirections();
 initOffline();
 initLocation();
+initHikeLayers();
+initTrailMap();
+initFollow();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -48,6 +55,7 @@ $('search-open').onclick = () => openSearch();
 $('btn-settings').onclick = () => showSettings();
 const chip = (id: string) => CATEGORIES.find((c) => c.id === id)!;
 $('categories').replaceChildren(
+  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showHike(); } }, icon('walk'), h('span', { textContent: 'Randonnée' })),
   ...['restaurant', 'courses', 'parking', 'carburant', 'chaussures', 'cafe', 'pharmacie', 'hotel'].map((id) =>
     h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showResults(chip(id)); } }, catBadge(chip(id)), h('span', { textContent: chip(id).label }))),
   h('button', { type: 'button', className: 'chip', onclick: () => openSearch() }, icon('more'), h('span', { textContent: 'Plus' })));
@@ -97,7 +105,7 @@ $('btn-layers').onclick = () => {
 };
 
 // Toucher la carte : lieu, point enregistré ; appui long : repère.
-const free = () => ['home', 'place', 'saved', 'results'].includes(current());
+const free = () => ['home', 'place', 'saved', 'results', 'hike'].includes(current());
 map.on('click', (e) => {
   if (!free() || Date.now() - pressed < 800) return;
   const { x, y } = e.point;

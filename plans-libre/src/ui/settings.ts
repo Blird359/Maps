@@ -44,7 +44,8 @@ function content() {
       sw('smoothing', 'Déplacement fluide'),
       sw('prediction', 'Anticiper le mouvement', 'Le point avance entre deux signaux GPS.'),
       sw('compass', 'Utiliser la boussole'),
-      sw('keepAwake', 'Garder l’écran allumé')),
+      sw('keepAwake', 'Garder l’écran allumé'),
+      sw('alertSound', 'Son en cas d’écart en randonnée')),
     section('Navigation',
       sw('voice', 'Guidage vocal'),
       seg('units', 'Unités', [['km', 'Kilomètres'], ['mi', 'Miles']]),
@@ -65,6 +66,8 @@ function content() {
       sw('photos', 'Photos des lieux', 'Envoie le nom du lieu à Wikimedia Commons.'),
       sw('reviews', 'Avis Mangrove', 'Envoie le nom et la position du lieu à mangrove.reviews.'),
       sw('externalLinks', 'Liens vers Google et Tripadvisor', 'Ouverts seulement si vous les touchez.'),
+      sw('trailSearch', 'Recherche de sentiers', 'Envoie la zone cherchée à Overpass.'),
+      sw('waymarked', 'Sentiers Waymarked Trails', 'Les tuiles de la zone affichée viennent de waymarkedtrails.org.'),
       row('trash', 'Réinitialiser les réglages', null, () => {
         if (!confirm('Remettre tous les réglages par défaut ?')) return;
         (Object.keys(DEFAULTS) as (keyof Prefs)[]).forEach((k) => setPref(k, DEFAULTS[k] as never));

@@ -1,7 +1,8 @@
 /** Téléchargement d'une zone de la carte (tuiles + polices) dans le Cache Storage. */
 import { PLANET_TILEJSON, GLYPHS_URL } from './config';
 import { settings } from './dom';
-import { MAX_BYTES, PARALLEL, tileKey, tilesFor, type BBox } from './tiles';
+import { MAX_BYTES, PARALLEL, demKey, demTilesFor, tileKey, tilesFor, type BBox } from './tiles';
+import { demUrl } from './hike/dem';
 
 export const CACHE = 'plans-offline';
 export interface Pack { id: string; name: string; bbox: BBox; bytes: number; tiles: number; createdAt: number; zoneId?: string }
@@ -44,6 +45,16 @@ export async function downloadPack(bbox: BBox, name: string, onProgress: (done: 
   try {
     await Promise.all(Array.from({ length: PARALLEL }, worker));
     if (failed > tiles.length / 20) throw new Error('Trop de tuiles manquantes, réessayez plus tard.');
+    // Relief (altitudes, courbes, pentes) : une tuile après l'autre.
+    await cache.put('https://tiles.mapterhorn.com/tilejson.json', await fetch('https://tiles.mapterhorn.com/tilejson.json', { signal }));
+    for (const { z, x, y } of demTilesFor(bbox)) {
+      const res = await fetch(demUrl(z, x, y), { signal });
+      if (!res.ok) continue;
+      const body = await res.arrayBuffer();
+      bytes += body.byteLength;
+      if (bytes > MAX_BYTES) throw new Error('Zone trop lourde (plus de 50 Mo) : dessinez plus petit.');
+      await cache.put(demKey(z, x, y), new Response(body, { headers: { 'content-type': 'image/webp' } }));
+    }
   } catch (e) {
     next = tiles.length;
     await prune(listPacks());
@@ -57,7 +68,8 @@ export async function downloadPack(bbox: BBox, name: string, onProgress: (done: 
 
 /** Supprime les tuiles qui n'appartiennent plus à aucune zone. */
 async function prune(packs: Pack[]) {
-  const keep = new Set(packs.flatMap((p) => tilesFor(p.bbox).map((t) => tileKey(t.z, t.x, t.y))));
+  const keep = new Set(packs.flatMap((p) => [...tilesFor(p.bbox).map((t) => tileKey(t.z, t.x, t.y)),
+    ...demTilesFor(p.bbox).map((t) => demKey(t.z, t.x, t.y))]));
   const cache = await caches.open(CACHE);
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;

@@ -9,6 +9,8 @@ import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
 import { showPlace } from './place';
 import { haptic } from './haptics';
+import { showTrail } from './hike';
+import type { LngLat } from '../geo';
 
 const head = (title: string, onBack?: () => void) => h('div', { className: 'place-head' },
   onBack ? iconButton('back', 'Retour', onBack) : null, h('h2', { textContent: title }), iconButton('close', 'Fermer', back, 'round'));
@@ -50,6 +52,9 @@ function list() {
   ], { snap: 'half', header: head('Enregistrés') });
 }
 
+export const lines = (features: PlaceFeature[]) => features.flatMap((x) => x.geometry.type === 'LineString' ? [x.geometry.coordinates as LngLat[]]
+  : x.geometry.type === 'MultiLineString' ? x.geometry.coordinates as LngLat[][] : []);
+
 function detail(id: string) {
   const folder = folders.find((f) => f.id === id);
   if (!folder) return list();
@@ -58,6 +63,7 @@ function detail(id: string) {
   openSheet([
     h('div', { className: 'chips scroll-x' },
       button('Voir sur la carte', () => fit(folder.features), { icon: 'map' }),
+      ...(lines(folder.features).length ? [button('Profil et suivi', () => showTrail(folder.name, lines(folder.features)), { icon: 'walk' })] : []),
       button('Renommer', () => void (async () => {
         const name = prompt('Nouveau nom', folder.name)?.trim();
         if (name) { await saveFolder({ ...folder, name }); await refreshPlaces(); detail(id); }

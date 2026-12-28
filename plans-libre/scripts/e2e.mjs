@@ -168,6 +168,40 @@ await run('petit iPhone et ordinateur', { device: 'iPhone SE' }, async ({ page, 
   await shot(page, '16-bureau');
 });
 
+await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + '#15/28.4650/-16.2515');
+  await settle(page, 2000);
+  await page.locator('#categories').getByRole('button', { name: 'Randonnée' }).click();
+  await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
+  await page.getByRole('button', { name: /Sendero de Anaga/ }).click();
+  await page.getByText(/Altitude :/).waitFor({ timeout: 15_000 });
+  assert.match(await page.locator('#sheet').innerText(), /T2[^]*Coucher du soleil/);
+  await settle(page);
+  await shot(page, '20-sentier');
+  assert.ok(await page.evaluate(() => ['trail', 'slopes', 'contours', 'waymarked'].every((l) => window.__map.getLayer(l))), 'couches de rando');
+  await page.getByRole('button', { name: 'Suivre' }).click();
+  await page.getByText(/restants/).first().waitFor();
+  await settle(page);
+  await shot(page, '21-suivi');
+  for (const d of [30, 31, 32, 33, 34, 35]) {
+    await context.setGeolocation({ latitude: 28.4640, longitude: -16.2518 + d * 1e-4, accuracy: 6 });
+    await settle(page, 1100);
+  }
+  await page.getByText(/Hors du tracé/).first().waitFor({ timeout: 8000 });
+  await shot(page, '22-ecart');
+  await page.getByRole('button', { name: 'Affichage sombre et économe' }).click();
+  await shot(page, '23-econome');
+  await page.locator('#eco').click();
+  await page.getByRole('button', { name: 'Sécurité et coordonnées' }).click();
+  await shot(page, '24-securite');
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await settle(page);
+  assert.equal(await page.isVisible('#guide'), false);
+});
+
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);

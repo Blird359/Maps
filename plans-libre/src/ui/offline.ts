@@ -10,6 +10,9 @@ import { button, iconButton, row, toggle } from './kit';
 import { openSheet, closeSheet, sheetPadding } from './sheet';
 import { back, current, push } from './nav-stack';
 import { haptic } from './haptics';
+import { prefs } from '../prefs';
+import { fetchTrails } from '../hike/trails';
+import { dropTrails, keepTrails } from '../hike/store';
 
 type Rect = { x1: number; y1: number; x2: number; y2: number };
 const mb = (bytes: number) => bytes < 1048576 ? 'moins de 1 Mo' : `${(bytes / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
@@ -26,6 +29,7 @@ function list() {
   const remove = async (p: Pack) => {
     if (!confirm(`Supprimer « ${p.name} » ?`)) return;
     await deletePack(p.id);
+    dropTrails(p.id);
     if (p.zoneId) { await deleteZone(p.zoneId); evictZone(p.zoneId); }
     list();
   };
@@ -75,7 +79,7 @@ function draw() {
     const download = button('Télécharger', () => void run(), { icon: 'download', kind: 'primary' });
     download.disabled = !e.ok;
     panel.replaceChildren(
-      h('p', { role: 'status', textContent: e.ok ? `Environ ${mb(e.bytes)}` : 'Zone trop grande : réduisez le rectangle (50 Mo maximum).' }),
+      h('p', { role: 'status', textContent: e.ok ? `Environ ${mb(e.bytes)}, relief et sentiers compris` : 'Zone trop grande : réduisez le rectangle (50 Mo maximum).' }),
       toggle('Inclure les itinéraires', withRoutes, (v) => (withRoutes = v), 'Pour calculer un trajet sans connexion (petites zones).'),
       h('div', { className: 'chips' }, button('Annuler', back), button('Redessiner', () => { rect = null; paint(); describe(); }), download));
   };
@@ -89,6 +93,11 @@ function draw() {
       h('div', { className: 'chips' }, button('Annuler', () => { controller!.abort(); back(); })));
     try {
       const pack = await downloadPack(area, `Zone ${listPacks().length + 1}`, (done, total) => (bar.value = done / total), controller.signal);
+      if (prefs.trailSearch) {
+        try {
+          if (!keepTrails(pack.id, await fetchTrails(area, controller.signal))) toast('Pas assez de place pour garder les sentiers.', 6000);
+        } catch (e) { toast(`Carte enregistrée, mais sans les sentiers : ${(e as Error).message}`, 7000); }
+      }
       if (withRoutes) {
         try {
           const zone = await downloadZone(area, pack.name);
