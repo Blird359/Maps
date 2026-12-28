@@ -100,8 +100,9 @@ centre de la vue arrondi, zone visible pour une recherche par catégorie (Overpa
 arrivée d'un itinéraire, position et nom d'un lieu consulté (Overpass, Wikimedia Commons,
 Mangrove). Chacun de ces enrichissements se coupe dans Réglages → Confidentialité. Google et
 Tripadvisor ne reçoivent rien tant qu'on ne touche pas leur lien. Leurs notes ne sont pas
-affichées dans l'application : les conditions de Google interdisent de montrer ses données
-sur une autre carte que la sienne.
+affichées dans l'application. Pour Google, seul le composant Places UI Kit est autorisé sur
+une carte autre que la sienne (clé d'API et compte de facturation nécessaires) ; il n'est
+pas intégré.
 
 ## Utilisation
 

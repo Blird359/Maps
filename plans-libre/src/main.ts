@@ -107,7 +107,8 @@ map.on('click', (e) => {
   const poi = bestPoi(features);
   if (poi) {
     haptic();
-    showPlace({ lon: e.lngLat.lng, lat: e.lngLat.lat, name: poi.name, detail: poiDetail(poi),
+    const [lon, lat] = poi.at ?? [e.lngLat.lng, e.lngLat.lat];
+    showPlace({ lon, lat, name: poi.name, detail: poiDetail(poi), spot: 'poi',
       category: categoryOf({ amenity: poi.subclass, shop: poi.subclass, tourism: poi.subclass, leisure: poi.subclass })?.id });
   } else if (current() === 'home') document.body.classList.toggle('immersive'); // masque les boutons
 });

@@ -188,7 +188,7 @@ export function showDirections(destination: Place, startNow = false) {
       map.off('click', pickAlternative);
       marker?.remove();
       $('route-top').hidden = true;
-      if (map.getSource('route')) (map.getSource('route') as GeoJSONSource).setData({ type: 'FeatureCollection', features: [] });
+      clearRoutes();
     },
   });
 }
@@ -244,6 +244,7 @@ function startGuidance(destination: Place, mode: Mode) {
       if (!session) return;
       const { was3d } = session;
       session = null;
+      clearRoutes(); // sinon le tracé reste affiché après « Quitter »
       $('guide').hidden = true;
       $('guide-bottom').hidden = true;
       $('recenter').hidden = true;
