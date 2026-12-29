@@ -48,9 +48,9 @@ export const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:fr'], ['
 const ROADS = [
   { id: 'path', classes: ['path', 'track'], min: 15.5, stops: [[15.5, 1.2], [20, 6]] },
   { id: 'service', classes: ['service'], min: 15, stops: [[15, 2], [17, 7], [20, 20]] },
-  { id: 'minor', classes: ['minor'], min: 13.5, stops: [[13.5, 1.8], [16, 9], [20, 30]] },
-  { id: 'tertiary', classes: ['tertiary'], min: 12, stops: [[12, 1.4], [14, 5], [17, 16], [20, 40]] },
-  { id: 'secondary', classes: ['secondary'], min: 11.5, stops: [[11.5, 1.5], [14, 6], [17, 18], [20, 42]] },
+  { id: 'minor', classes: ['minor'], min: 12.2, stops: [[12.2, 1.1], [14, 4], [17, 12], [20, 28]] },
+  { id: 'tertiary', classes: ['tertiary'], min: 11.6, stops: [[11.6, 1.2], [14, 4.5], [17, 14], [20, 36]] },
+  { id: 'secondary', classes: ['secondary'], min: 11.2, stops: [[11.2, 1.4], [14, 5.5], [17, 16], [20, 38]] },
   { id: 'primary', classes: ['primary', 'trunk'], min: 10, stops: [[10, 1.4], [12, 3.8], [14, 10], [17, 24], [20, 52]] },
   { id: 'motorway', classes: ['motorway'], min: 6, stops: [[6, 0.9], [10, 3.8], [14, 12], [17, 26], [20, 56]] },
 ] as const;
@@ -75,7 +75,7 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
     }
     const [inner, edge] = colors(r.id);
     casings.push({ id: `case-${r.id}`, type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter, layout: round,
-      paint: { 'line-color': edge, 'line-width': width(stops, theme === 'contraste' ? 3.5 : 2.5) } });
+      paint: { 'line-color': edge, 'line-width': width(stops, theme === 'contraste' ? 2.4 : 1.5) } });
     roads.push({ id: `road-${r.id}`, type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter, layout: round,
       paint: { 'line-color': inner, 'line-width': width(stops) } });
   }
@@ -100,7 +100,7 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
       fill('sand', 'landcover', p.sand, cls('sand')),
       fill('park', 'park', p.park),
       fill('water', 'water', p.water),
-      { id: 'waterway', type: 'line', source: SRC, 'source-layer': 'waterway', paint: { 'line-color': p.water, 'line-width': width([[10, 0.8], [16, 5]]) } },
+      { id: 'waterway', type: 'line', source: SRC, 'source-layer': 'waterway', paint: { 'line-color': p.water, 'line-opacity': 0.68, 'line-width': width([[10, 0.5], [16, 2.4]]) } },
       { id: 'aeroway', type: 'line', source: SRC, 'source-layer': 'aeroway', minzoom: 11, paint: { 'line-color': p.buildingLine, 'line-width': width([[11, 1], [16, 24]]) } },
       { id: 'building', type: 'fill', source: SRC, 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': p.building, 'fill-outline-color': p.buildingLine } },
       { id: 'building-line', type: 'line', source: SRC, 'source-layer': 'building', minzoom: 15, paint: { 'line-color': p.buildingLine, 'line-width': 1 } },
