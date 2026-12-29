@@ -7,7 +7,7 @@ import { TERRAIN_TILEJSON } from './config';
 import { bounds, zoneAt } from './coverage';
 import { IMAGERY, imageryAt, WORLD, WORLD_FADE } from './layers';
 import { buildStyle } from './map-style';
-import { transitRouteColorLayer } from './transit-style';
+import { transitRouteCasingLayer, transitRouteColorLayer } from './transit-style';
 import { isDark, onPrefs, prefs, resolveMapStyle, type Prefs } from './prefs';
 import { settings, toast } from './dom';
 
@@ -136,15 +136,16 @@ function drop(id: string) {
 }
 
 /** Mode « Transports » : voies ferrées, métro, tramway, gares, puis arrêts de bus de près. */
-const TRANSIT = ['transit-rail', 'transit-route-colors', 'transit-bus', 'transit-stations'];
+const TRANSIT = ['transit-rail', 'transit-route-casing', 'transit-route-colors', 'transit-bus', 'transit-stations'];
 function syncTransit() {
   if (!prefs.transit) return TRANSIT.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
   if (map.getLayer('transit-rail')) return;
   const before = map.getLayer('road-name') ? 'road-name' : undefined;
   map.addLayer({ id: 'transit-rail', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation',
-    filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['match', ['get', 'class'], 'transit', '#8e24aa', '#1565c0'], 'line-opacity': 0.8,
-      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 12, 2, 18, 5] } }, before);
+    filter: ['==', ['get', 'class'], 'rail'], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#9aa4b2', 'line-opacity': 0.78,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 1.2, 18, 2.8], 'line-dasharray': [3, 2] } }, before);
+  map.addLayer(transitRouteCasingLayer, before);
   map.addLayer(transitRouteColorLayer, before);
   map.addLayer({ id: 'transit-bus', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16,
     filter: ['==', ['get', 'class'], 'bus'],
