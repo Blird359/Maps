@@ -3,7 +3,7 @@ import { arrivalNote } from '../src/daily/arrival';
 import { elapsed } from '../src/daily/car';
 import { project, rankStops, stopsQuery, thin } from '../src/daily/stops';
 import { parseRoute, routeRequest } from '../src/routing';
-import { loopRadius, waypoints } from '../src/daily/loop';
+import { LOOP_BEARINGS, loopRadius, waypoints } from '../src/daily/loop';
 import { addPoint, tripFeature, tripLength } from '../src/daily/trips';
 import { shadowRing } from '../src/daily/shadows';
 import { toGpx } from '../src/exporters';
@@ -58,6 +58,7 @@ describe('balade, carnet, ombres', () => {
     const points = waypoints([0, 0], 1000, 0);
     expect(distance([0, 0], points[1]!)).toBeCloseTo(2000, -2);
     expect(loopRadius(60, 'bicycle')).toBeGreaterThan(loopRadius(60, 'pedestrian'));
+    expect(LOOP_BEARINGS).toEqual([0, 90, 180, 270]);
   });
   it('filtre les points imprécis ou immobiles et exporte en GPX', () => {
     const trip = { id: 'a', start: 0, end: 0, points: [] as [number, number][] };
