@@ -43,7 +43,7 @@ export function showLayers() {
         })),
         card('manuel', 'Manuel', active === 'manuel', () => { manual = true; })),
       ...(active === 'satellite' ? [h('p', { className: 'muted pad', textContent: 'Monde entier en vue large. Photos détaillées en France, en Espagne, en Suisse et aux États-Unis ; ailleurs, la carte reprend quand on s’approche.' })] : []),
-      ...(active === 'transports' ? [h('p', { className: 'muted pad', textContent: 'Trains, métro, tramway et arrêts. Le tracé des lignes de bus n’est pas dans le fond de carte.' })] : []),
+      ...(active === 'transports' ? [h('p', { className: 'muted pad', textContent: 'Trains, métro et tramway avec la couleur OpenStreetMap lorsqu’elle est renseignée ; arrêts de bus de près. Pas encore d’horaires ni de temps réel.' })] : []),
       ...(manual || active === 'manuel' ? [
         h('div', { className: 'chips tiles' },
           pref('Satellite', 'satellite'), pref('Transports', 'transit'), pref('Relief', 'hillshade'),

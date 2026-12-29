@@ -137,8 +137,7 @@ pas intégré.
 
 ## Fonds de carte et gestes
 
-Le bouton des couches propose **Explorer**, **Satellite**, **Transports** (trains, métro, tramway,
-gares, puis arrêts de bus de près, sans le tracé des lignes de bus) et **Manuel** pour tout régler.
+Le bouton des couches propose **Explorer**, **Satellite**, **Transports** (trains, métro, tramway,\ngares et arrêts de bus de près). Les lignes de transport affichent leur couleur lorsqu'une relation\nOpenStreetMap la renseigne ; ce n'est pas une garantie de couleur officielle ni un flux GTFS. Les\nhoraires, correspondances et perturbations en temps réel ne sont pas encore intégrés. Le tracé des\nlignes de bus n'est pas fourni par le fond de carte actuel. **Manuel** permet de tout régler.
 En mode Satellite, une mosaïque mondiale couvre toute la Terre ; des photos détaillées la recouvrent en
 France, en Espagne, en Suisse et aux États-Unis. Ailleurs, à partir du zoom 14 elle s'efface et la carte
 normale reprend. En dézoomant, la Terre est un globe. Sous le zoom 13, la voiture 3D laisse place à un
