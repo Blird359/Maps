@@ -141,6 +141,9 @@ normale reprend. En dézoomant, la Terre est un globe. Sous le zoom 13, la voitu
 point. Gestes : deux doigts vers le haut pour la 3D, tirer un panneau ou une fenêtre vers le bas pour
 fermer ; la liste complète est dans Réglages → Gestes.
 
+Le fond de carte reste calme : les rues apparaissent au fil du zoom (grands axes d'abord), seules les
+frontières des pays se voient de loin, et les noms sont en français quand la carte les connaît.
+
 ## Pendant un trajet
 
 La position suit le tracé (virages et ronds-points sans à-coups) et le zoom s'adapte à la vitesse et à la

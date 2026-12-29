@@ -162,7 +162,9 @@ export function applyLayers() {
   map.setProjection({ type: prefs.globe ? 'globe' : 'mercator' });
   syncTransit();
   if (prefs.hillshade && !map.getLayer('hillshade'))
-    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: { 'hillshade-exaggeration': 0.35 } }, 'building');
+    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: {
+      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 8, 0.18, 13, 0.08],
+      'hillshade-shadow-color': '#3a4250', 'hillshade-highlight-color': resolveMapStyle() === 'sombre' ? '#323843' : '#ffffff' } }, 'building');
   else if (!prefs.hillshade && map.getLayer('hillshade')) map.removeLayer('hillshade');
   map.setLayoutProperty('building-3d', 'visibility', is3d && prefs.buildings3d ? 'visible' : 'none');
   map.setTerrain(is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
