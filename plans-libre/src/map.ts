@@ -7,6 +7,7 @@ import { TERRAIN_TILEJSON } from './config';
 import { bounds, zoneAt } from './coverage';
 import { IMAGERY, imageryAt, WORLD, WORLD_FADE } from './layers';
 import { buildStyle } from './map-style';
+import { transitRouteColorLayer } from './transit-style';
 import { isDark, onPrefs, prefs, resolveMapStyle, type Prefs } from './prefs';
 import { settings, toast } from './dom';
 
@@ -135,7 +136,7 @@ function drop(id: string) {
 }
 
 /** Mode « Transports » : voies ferrées, métro, tramway, gares, puis arrêts de bus de près. */
-const TRANSIT = ['transit-rail', 'transit-bus', 'transit-stations'];
+const TRANSIT = ['transit-rail', 'transit-route-colors', 'transit-bus', 'transit-stations'];
 function syncTransit() {
   if (!prefs.transit) return TRANSIT.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
   if (map.getLayer('transit-rail')) return;
@@ -144,6 +145,7 @@ function syncTransit() {
     filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['match', ['get', 'class'], 'transit', '#8e24aa', '#1565c0'], 'line-opacity': 0.8,
       'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 12, 2, 18, 5] } }, before);
+  map.addLayer(transitRouteColorLayer, before);
   map.addLayer({ id: 'transit-bus', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16,
     filter: ['==', ['get', 'class'], 'bus'],
     paint: { 'circle-radius': 4, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff', 'circle-color': '#00897b' } });
