@@ -6,3 +6,6 @@ export const OVERPASS_URL = (import.meta.env.VITE_OVERPASS_URL as string | undef
 export const DEFAULT_VALHALLA_URL =
   (import.meta.env.VITE_VALHALLA_URL as string | undefined) || 'https://valhalla1.openstreetmap.de';
 export const MANGROVE_URL = 'https://api.mangrove.reviews';
+
+/** Premier cadrage : Paris, avant autorisation GPS ou choix d'un autre lieu. */
+export const DEFAULT_MAP_VIEW = { center: [2.3522, 48.8566] as [number, number], zoom: 12.6 } as const;
