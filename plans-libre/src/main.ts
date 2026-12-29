@@ -28,6 +28,9 @@ import { initHikeLayers } from './hike/layers';
 import { initTrailMap } from './ui/trail-map';
 import { initFollow } from './ui/follow';
 import { showHike } from './ui/hike';
+import { adminAt, adminSubject, initAdmin } from './admin';
+import { initMonuments } from './monuments';
+import { showWiki } from './ui/wiki-card';
 
 initAppearance();
 initPwa();
@@ -50,6 +53,8 @@ initHikeLayers();
 initTrailMap();
 initFollow();
 initShadows();
+initAdmin();
+initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
@@ -117,13 +122,16 @@ compass.onclick = () => { haptic(); map.easeTo({ bearing: 0, pitch: is3d ? 55 : 
 $('btn-layers').onclick = () => { haptic(); showLayers(); };
 
 // Toucher la carte : lieu, point enregistré ; appui long : repère.
-const free = () => ['home', 'place', 'saved', 'results', 'hike'].includes(current());
+const free = () => ['home', 'place', 'saved', 'results', 'hike', 'wiki'].includes(current());
 map.on('click', (e) => {
   if (!free() || Date.now() - pressed < 800) return;
   const { x, y } = e.point;
   const features = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]]);
   const hit = features.find((f) => f.source === 'places');
   if (hit && folders.some((f) => f.id === hit.properties.folder)) return openFeature(hit.properties.folder as string, hit.properties.index as number);
+  const area = features.find((f) => f.layer.id === 'admin-names');
+  const found = area && adminAt(area.properties.index as number);
+  if (found) { haptic(); return showWiki(adminSubject(found)); }
   const poi = bestPoi(features);
   if (poi) {
     haptic();

@@ -355,3 +355,13 @@ textarea.note { width: 100%; box-sizing: border-box; font: inherit; color: inher
 .chips.tiles { flex-wrap: wrap; padding: 4px 14px 10px; }
 .chips.tiles .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
 .gestures { white-space: pre-line; margin: 6px 16px; line-height: 1.7; }
+
+/* Grands monuments et fiches Wikipédia */
+.monument { display: grid; justify-items: center; gap: 2px; width: 74px; padding: 0; border: 0; background: none; cursor: pointer; }
+.monument img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; background: #ccc; box-shadow: 0 2px 8px #0007; }
+.monument span { font-size: .7rem; font-weight: 700; line-height: 1.15; color: var(--fg); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; }
+.wiki-photos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 16px 8px; scroll-snap-type: x mandatory; }
+.wiki-photos figure { margin: 0; flex: 0 0 78%; max-width: 320px; scroll-snap-align: start; }
+.wiki-photos img { width: 100%; height: 180px; object-fit: cover; border-radius: 16px; display: block; }
+.wiki-photos figcaption { font-size: .7rem; color: var(--muted); padding-top: 3px; }
+body[data-screen='wiki'] :is(#tabbar, #btn-directions) { display: none; }

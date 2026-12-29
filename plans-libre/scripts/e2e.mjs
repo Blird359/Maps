@@ -173,6 +173,26 @@ await run('trajets : autres itinéraires, vue d’ensemble, limitation, retour �
   assert.ok(await page.evaluate(() => !window.__map.getStyle().layers.some((l) => /^(ign-photo|pnoa|usgs|swissimage)/.test(l.id))));
 });
 
+await run('départements et monuments : pastilles et fiches', {}, async ({ page, url }) => {
+  await page.goto(url + '#14/28.4650/-16.2510');
+  await settle(page, 2500);
+  await page.locator('.monument', { hasText: 'Auditorio' }).click({ timeout: 8000 });
+  await page.getByText('Texte simulé de Wikipédia.').waitFor();
+  assert.match(await page.locator('#sheet').innerText(), /Ana · CC BY-SA 4.0/);
+  await settle(page);
+  await shot(page, '43-monument');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.evaluate(() => window.__map.jumpTo({ center: [5.6, 45.25], zoom: 8 }));
+  await page.waitForFunction(() => window.__map.queryRenderedFeatures({ layers: window.__map.getLayer('admin-names') ? ['admin-names'] : [] }).length > 0, null, { timeout: 10_000 });
+  assert.equal(await page.locator('.monument').count(), 0, 'pas de monuments de si loin');
+  const at = await page.evaluate(() => window.__map.project([5.6, 45.25]));
+  await page.mouse.click(at.x, at.y);
+  await page.getByText('Numéro').waitFor();
+  assert.match(await page.locator('#sheet').innerText(), /38[^]*Numéro[^]*FR-38/);
+  await settle(page);
+  await shot(page, '44-departement');
+});
+
 await run('zone dessinée hors ligne', {}, async ({ page, url }) => {
   await page.goto(url + '#14/28.4636/-16.2518');
   await settle(page, 2000);

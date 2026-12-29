@@ -72,6 +72,8 @@ Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
 | [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
 | [Plan IGN](https://cartes.gouv.fr/) | Données publiques IGN | Le SCAN 25 (carte de rando française) demande une clé : non utilisé |
 | [Carte raster IGN Espagne (MTN)](https://www.ign.es) | CC BY 4.0 | Attribution sur la carte |
+| [Wikidata Query Service](https://query.wikidata.org) | Données CC0 | Monuments de la zone affichée ; service public partagé, limites de débit |
+| [Wikipédia](https://fr.wikipedia.org) | Texte CC BY-SA 4.0 ; photos sous la licence de chaque fichier | Résumé et photos à la demande, auteur et licence affichés. Les pastilles des monuments viennent de Wikimedia Commons, crédits dans la fiche (au toucher) |
 | [EOX Sentinel-2 cloudless 2024](https://s2maps.eu) | CC BY-NC-SA 4.0 | Mosaïque mondiale, 10 m par pixel. **Usage non commercial** ; la version 2016 (CC BY 4.0) est libre de cette condition. Attribution sur la carte |
 | [swisstopo SWISSIMAGE](https://www.swisstopo.admin.ch/en/conditions-geodata) | Libre, source à citer | Suisse ; usage raisonnable |
 | [USGS The National Map](https://basemap.nationalmap.gov) | Domaine public | États-Unis |
@@ -113,7 +115,9 @@ Mangrove). Chacun de ces enrichissements se coupe dans Réglages → Confidentia
 Tripadvisor ne reçoivent rien tant qu'on ne touche pas leur lien. Leurs notes ne sont pas
 affichées dans l'application.
 
-**Ajouts** : recherche de sentiers (zone affichée → Overpass, à l'ouverture de « Randonnée ») ; photos
+**Ajouts** : noms des régions et départements (zone affichée → Overpass, zoom 4,5 à 10) et grands
+monuments (zone affichée → Wikidata, photos → Wikimedia Commons), coupés dans Réglages →
+Confidentialité ; fiches → Wikipédia et Wikidata, au toucher ; recherche de sentiers (zone affichée → Overpass, à l'ouverture de « Randonnée ») ; photos
 satellite et aériennes, en mode Satellite seulement (zone affichée → EOX, IGN, swisstopo ou USGS) ;
 limitations de vitesse pendant un trajet en voiture (tracé à venir → serveur d'itinéraires) ; cartes
 IGN, seulement si activées ; arrêts sur le trajet, eau et refuges (tracé ou position → Overpass, à la
@@ -141,8 +145,10 @@ normale reprend. En dézoomant, la Terre est un globe. Sous le zoom 13, la voitu
 point. Gestes : deux doigts vers le haut pour la 3D, tirer un panneau ou une fenêtre vers le bas pour
 fermer ; la liste complète est dans Réglages → Gestes.
 
-Le fond de carte reste calme : les rues apparaissent au fil du zoom (grands axes d'abord), seules les
-frontières des pays se voient de loin, et les noms sont en français quand la carte les connaît.
+Vu du monde, seules les frontières des pays se voient. En approchant d'un pays viennent ses régions
+(zoom 4,5), puis ses départements ou provinces (zoom 7) : toucher un nom ouvre son numéro, ses
+habitants, le résumé Wikipédia et quelques photos. Les grandes routes arrivent d'abord, les petites
+rues de près. En ville (à partir du zoom 11,5), les grands monuments apparaissent en photo ronde.
 
 ## Pendant un trajet
 
