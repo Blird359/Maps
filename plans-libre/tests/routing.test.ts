@@ -25,6 +25,10 @@ describe('guidage', () => {
     expect(p.toManeuver).toBeGreaterThan(200);
     expect(p.offRoute).toBeLessThan(2);
   });
+  it('estime le temps restant avec les durées propres à chaque portion', () => {
+    const midpoint: [number, number] = [route.coords[0]![0], (route.coords[0]![1] + route.coords[1]![1]) / 2];
+    expect(track(midpoint).seconds).toBeCloseTo(340, 0);
+  });
   it('détecte la sortie de l’itinéraire', () => expect(track([-16.2538, 28.464]).offRoute).toBeGreaterThan(100));
   it('détecte l’arrivée', () => expect(track([-16.248, 28.467]).arrived).toBe(true));
 });
