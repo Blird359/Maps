@@ -1,5 +1,5 @@
 import { Marker, type GeoJSONSource } from 'maplibre-gl';
-import { map, onStyle, is3d } from './map';
+import { map, onStyle, is3d, initialViewIsDefault } from './map';
 import { createCarLayer, type CarState } from './car-layer';
 import { createFilter, type Estimate } from './position-filter';
 import { circle, distance, metersPerPixel, type LngLat } from './geo';
@@ -11,6 +11,7 @@ export type Fix = Estimate;
 export type FollowMode = 'off' | 'follow' | 'compass';
 
 let watchId: number | null = null;
+let centerOnNextFix = false;
 let filter = createFilter();
 let marker: Marker | null = null;
 let shown: LngLat | null = null; // position affichée, animée vers l'estimation
@@ -185,6 +186,10 @@ function accept(pos: GeolocationPosition) {
     heading: c.heading !== null && Number.isFinite(c.heading) ? c.heading : null, time: Date.now() });
   settings.set('lastPosition', [lastFix.lon, lastFix.lat]);
   if (!shown) shown = [lastFix.lon, lastFix.lat];
+  if (centerOnNextFix) {
+    centerOnNextFix = false;
+    map.easeTo({ center: [lastFix.lon, lastFix.lat], zoom: Math.max(map.getZoom(), 14.5), duration: prefs.animations ? 650 : 0 });
+  }
   if (zoomPending) { zoomPending = false; center(true); }
   render();
   animate();
@@ -239,7 +244,11 @@ export function initLocation() {
     drawAccuracy();
   });
   map.on('zoom', drawAccuracy);
-  const stop = (e: { originalEvent?: unknown }) => { if (e.originalEvent) setMode('off'); };
+  const stop = (e: { originalEvent?: unknown }) => {
+    if (!e.originalEvent) return;
+    centerOnNextFix = false;
+    setMode('off');
+  };
   map.on('dragstart', stop);
   map.on('zoomstart', (e) => { if ((e as { originalEvent?: unknown }).originalEvent) holdZoomUntil = Date.now() + 15_000; });
   // Doigt posé : la caméra ne bouge plus toute seule, sinon elle annulerait le geste.
@@ -249,9 +258,18 @@ export function initLocation() {
   onPrefs(() => { render(); animate(); });
   // Dernière position connue : affichée en gris tout de suite, avant le premier signal.
   const last = lastKnown();
-  if (last) { shown = last; render(); }
-  // Autorisation déjà accordée : la position s'affiche sans rien toucher.
-  void navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') startWatching(); }).catch(() => {});
+  if (last) {
+    shown = last;
+    render();
+    if (initialViewIsDefault) map.jumpTo({ center: last, zoom: 14.2 });
+  }
+  // Autorisation déjà accordée : on centre une fois sur la position réelle au premier lancement.
+  void navigator.permissions?.query({ name: 'geolocation' }).then((p) => {
+    if (p.state === 'granted') {
+      centerOnNextFix = initialViewIsDefault;
+      startWatching();
+    }
+  }).catch(() => {});
 }
 
 // Écran maintenu allumé tant qu'au moins une raison (suivi, guidage) est active.
