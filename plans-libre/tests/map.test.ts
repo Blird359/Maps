@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { buildStyle, PALETTES, type MapTheme } from '../src/map-style';
+import { DEFAULT_MAP_VIEW } from '../src/config';
 import { transitRouteCasingLayer, transitRouteColorLayer } from '../src/transit-style';
 import { modelMatrix, multiply } from '../src/car-layer';
 import { countTiles, estimate, MAX_TILES, tilesFor } from '../src/tiles';
 import { routeRequest } from '../src/routing';
+
+describe('vue initiale et lisibilité urbaine', () => {
+  it('ouvre sur Paris au premier lancement avec un niveau de détail de ville', () => {
+    expect(DEFAULT_MAP_VIEW.center).toEqual([2.3522, 48.8566]);
+    expect(DEFAULT_MAP_VIEW.zoom).toBeGreaterThanOrEqual(12);
+  });
+
+  it('affiche les petites rues plus tôt et évite les cours d’eau trop épais', () => {
+    const style = buildStyle('sombre');
+    expect(style.layers.find((layer) => layer.id === 'road-minor')).toMatchObject({ minzoom: 12.2 });
+    expect(style.layers.find((layer) => layer.id === 'waterway')).toMatchObject({
+      paint: { 'line-opacity': 0.68 },
+    });
+  });
+});
 
 describe('styles de carte', () => {
   it.each(Object.keys(PALETTES) as MapTheme[])('%s est un style MapLibre valide, routes bordées', (theme) => {
