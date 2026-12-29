@@ -1,6 +1,6 @@
 import './style.css';
 import { $, h, toast } from './dom';
-import { initAppearance, prefs, setPref } from './prefs';
+import { initAppearance, onPrefs, prefs, setPref } from './prefs';
 import { createMap, map, set3d, is3d, on3d } from './map';
 import { cycleFollow, initLocation, lastFix, onModeChange, startWatching } from './location';
 import { drawCar, showCar } from './ui/car';
@@ -65,9 +65,15 @@ onDirections(showDirections);
 $('search-open').onclick = () => openSearch();
 $('btn-settings').onclick = () => showSettings();
 const chip = (id: string) => CATEGORIES.find((c) => c.id === id)!;
+const transitChip = h('button', { type: 'button', className: 'chip transit-chip', 'aria-pressed': String(prefs.transit),
+  onclick: () => { haptic(); setPref('transit', !prefs.transit); } },
+  icon('route'), h('span', { textContent: 'Transports' }));
+onPrefs((key) => { if (key === 'transit') transitChip.setAttribute('aria-pressed', String(prefs.transit)); });
+
 $('categories').replaceChildren(
   h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showHike(); } }, icon('walk'), h('span', { textContent: 'Randonnée' })),
   h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showAround(); } }, icon('pin'), h('span', { textContent: 'Autour de moi' })),
+  transitChip,
   h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showCar(); } }, icon('car'), h('span', { textContent: 'Ma voiture' })),
   ...['restaurant', 'courses', 'parking', 'carburant', 'chaussures', 'cafe', 'pharmacie', 'hotel'].map((id) =>
     h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showResults(chip(id)); } }, catBadge(chip(id)), h('span', { textContent: chip(id).label }))),
