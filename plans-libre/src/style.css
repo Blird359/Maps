@@ -365,3 +365,149 @@ textarea.note { width: 100%; box-sizing: border-box; font: inherit; color: inher
 .wiki-photos img { width: 100%; height: 180px; object-fit: cover; border-radius: 16px; display: block; }
 .wiki-photos figcaption { font-size: .7rem; color: var(--muted); padding-top: 3px; }
 body[data-screen='wiki'] :is(#tabbar, #btn-directions) { display: none; }
+
+
+/* --- Finition visuelle Atlas : verre dépoli, commandes regroupées, carte dégagée --- */
+:root { --tabs: calc(78px + var(--safe-b)); }
+
+#top {
+  top: calc(var(--safe-t) + 12px);
+}
+.searchbox {
+  height: 58px;
+  margin-inline: 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 21px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 10px 32px #00000020, inset 0 1px #ffffff38;
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  backdrop-filter: blur(20px) saturate(1.35);
+}
+#search-open {
+  gap: 13px;
+  padding-inline: 18px 10px;
+  font-size: .96rem;
+  font-weight: 500;
+}
+#search-open [data-icon] { color: var(--accent); }
+#btn-settings {
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 15px;
+}
+#categories {
+  gap: 9px;
+  padding: 11px 12px 8px;
+  overscroll-behavior-x: contain;
+}
+.chip {
+  height: 40px;
+  gap: 8px;
+  padding-inline: 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 5px 18px #00000016, inset 0 1px #ffffff2a;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  font-weight: 600;
+}
+.chip .ic { width: 19px; height: 19px; }
+.transit-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+#side {
+  top: calc(var(--safe-t) + 132px);
+  gap: 9px;
+}
+#side .fab {
+  width: 46px;
+  height: 46px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  box-shadow: 0 6px 20px #0000001c;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+#side .fab[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+#fabs {
+  gap: 10px;
+}
+#fabs .fab {
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+}
+#fabs .fab.primary {
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+  box-shadow: 0 9px 24px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+#tabbar {
+  left: 10px;
+  right: 10px;
+  bottom: calc(8px + var(--safe-b));
+  height: calc(66px + var(--safe-b));
+  padding: 4px 7px var(--safe-b);
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 10px 34px #00000022, inset 0 1px #ffffff25;
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+  backdrop-filter: blur(22px) saturate(1.25);
+}
+#tabbar button {
+  gap: 3px;
+  border-radius: 16px;
+  font-size: .7rem;
+}
+#tabbar button [data-icon] {
+  width: 44px;
+  height: 27px;
+  border-radius: 12px;
+}
+#tabbar button[aria-current='true'] {
+  color: var(--accent);
+}
+#tabbar button[aria-current='true'] [data-icon] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.maplibregl-ctrl-attrib {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#toast, .banner {
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+@media (min-width: 760px) {
+  :root { --tabs: 78px; }
+  #tabbar {
+    left: 16px;
+    right: auto;
+    bottom: 12px;
+    width: 390px;
+    height: 66px;
+    padding: 4px 7px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .searchbox, .chip, #side .fab, #tabbar, .maplibregl-ctrl-attrib {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--bg);
+  }
+}
