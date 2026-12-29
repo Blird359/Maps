@@ -190,10 +190,13 @@ export function buildManeuvers(coords: [number, number][], seconds: number): Man
     if (d < 25) continue;
     const dir = delta > 0 ? 'droite' : 'gauche';
     const instruction = d < 60 ? `Tournez légèrement à ${dir}` : d < 150 ? `Tournez à ${dir}` : 'Faites demi-tour';
-    maneuvers.push({ instruction, type: 10, index: i, time: total ? (seconds * at[i]!) / total : 0 });
+    // La durée appartient au segment qui commence à la manœuvre précédente.
+    maneuvers[maneuvers.length - 1]!.time = total ? (seconds * (at[i]! - at[lastIndex]!)) / total : 0;
+    maneuvers.push({ instruction, type: 10, index: i, time: 0 });
     lastIndex = i;
   }
-  maneuvers.push({ instruction: 'Vous êtes arrivé à destination', type: 4, index: coords.length - 1, time: seconds });
+  maneuvers[maneuvers.length - 1]!.time = total ? (seconds * (total - at[lastIndex]!)) / total : 0;
+  maneuvers.push({ instruction: 'Vous êtes arrivé à destination', type: 4, index: coords.length - 1, time: 0 });
   return maneuvers;
 }
 
