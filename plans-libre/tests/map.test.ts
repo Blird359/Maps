@@ -17,7 +17,7 @@ describe('styles de carte', () => {
     const style = buildStyle('vif');
     style.layers.push(transitRouteColorLayer);
     expect(validateStyleMin(style)).toEqual([]);
-    expect(transitRouteColorLayer.filter).toEqual(['all', ['==', ['get', 'class'], 'transit'], ['has', 'route_1_colour']]);
+    expect(transitRouteColorLayer).toMatchObject({ filter: ['all', ['==', ['get', 'class'], 'transit'], ['has', 'route_1_colour']] });
   });
 });
 
