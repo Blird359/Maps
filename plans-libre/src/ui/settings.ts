@@ -79,6 +79,8 @@ function content() {
       sw('externalLinks', 'Liens vers Google et Tripadvisor', 'Ouverts seulement si vous les touchez.'),
       sw('trailSearch', 'Recherche de sentiers', 'Envoie la zone affichée à Overpass quand vous ouvrez Randonnée.'),
       sw('speedLimit', 'Limitations de vitesse', 'Pendant un trajet en voiture, envoie le tracé à venir au serveur d’itinéraires.'),
+      sw('adminNames', 'Régions et départements', 'Envoie la zone affichée à Overpass ; leurs fiches interrogent Wikipédia et Wikidata.'),
+      sw('monuments', 'Grands monuments', 'Envoie la zone affichée à Wikidata ; les photos viennent de Wikimedia Commons.'),
       sw('routeSearch', 'Arrêts, eau et refuges', 'Envoie le tracé ou votre position à Overpass, seulement à la demande.'),
       row('trash', 'Réinitialiser les réglages', null, () => {
         if (!confirm('Remettre tous les réglages par défaut ?')) return;

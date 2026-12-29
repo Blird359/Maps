@@ -116,7 +116,7 @@ function syncSatellite() {
   if (prefs.satellite && !map.getLayer(WORLD.id)) {
     map.addSource(WORLD.id, { type: 'raster', tiles: [WORLD.tiles], tileSize: 256, maxzoom: WORLD.maxzoom, attribution: WORLD.attribution });
     map.addLayer({ id: WORLD.id, type: 'raster', source: WORLD.id, maxzoom: WORLD_FADE[1],
-      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], WORLD_FADE[0], 1, WORLD_FADE[1], 0] } }, 'boundary');
+      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], WORLD_FADE[0], 1, WORLD_FADE[1], 0] } }, 'boundary-local');
   } else if (!prefs.satellite) drop(WORLD.id);
 
   const here = prefs.satellite && map.getZoom() >= 6 ? imageryAt(map.getCenter().toArray()) : undefined;
@@ -125,7 +125,7 @@ function syncSatellite() {
     if (def !== here?.def || z !== here.zone) drop(id);
     else if (!map.getLayer(id)) {
       map.addSource(id, { type: 'raster', tiles: [def.tiles], tileSize: 256, maxzoom: def.maxzoom, bounds: bounds(z.ring), attribution: def.attribution });
-      map.addLayer({ id, type: 'raster', source: id }, 'boundary');
+      map.addLayer({ id, type: 'raster', source: id }, 'boundary-local');
     }
   }
 }
@@ -162,9 +162,7 @@ export function applyLayers() {
   map.setProjection({ type: prefs.globe ? 'globe' : 'mercator' });
   syncTransit();
   if (prefs.hillshade && !map.getLayer('hillshade'))
-    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: {
-      'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 8, 0.18, 13, 0.08],
-      'hillshade-shadow-color': '#3a4250', 'hillshade-highlight-color': resolveMapStyle() === 'sombre' ? '#323843' : '#ffffff' } }, 'building');
+    map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'hillshade-dem', paint: { 'hillshade-exaggeration': 0.35 } }, 'building');
   else if (!prefs.hillshade && map.getLayer('hillshade')) map.removeLayer('hillshade');
   map.setLayoutProperty('building-3d', 'visibility', is3d && prefs.buildings3d ? 'visible' : 'none');
   map.setTerrain(is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);

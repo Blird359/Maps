@@ -63,6 +63,8 @@ export async function mockProviders(context) {
     }
     if (url.host === 'overpass-api.de') {
       const q = new URLSearchParams(route.request().postData()).get('data');
+      if (q.includes('"administrative"')) return json(route, { elements: [{ type: 'relation', id: 38, center: { lat: 45.25, lon: 5.6 },
+        tags: { name: 'Isère', 'ref:INSEE': '38', 'ISO3166-2': 'FR-38', population: '1284948', wikipedia: 'fr:Isère (département)' } }] });
       if (q.includes('"route"')) return json(route, { elements: [{ type: 'relation', id: 9, tags: { name: 'Sendero de Anaga', ref: 'PR-TF 2' }, members: [
         { type: 'way', ref: 90, geometry: [{ lat: 28.4636, lon: -16.2518 }, { lat: 28.4660, lon: -16.2500 }, { lat: 28.4690, lon: -16.2510 }] }] },
         { type: 'way', id: 90, tags: { sac_scale: 'mountain_hiking' } }] });
@@ -71,6 +73,16 @@ export async function mockProviders(context) {
       return json(route, { elements: ['La Cazuela', 'El Aguarde', 'Bodeguita Canaria', 'Mesón Castellano'].map((name, i) => (
         { ...at(i), tags: { name, amenity: 'restaurant', cuisine: 'regional', opening_hours: i === 2 ? 'Mo off; Tu-Su 13:00-14:00' : '24/7', phone: '+34 922 000 000', website: 'exemple.es', 'addr:street': 'Calle del Pilar', 'addr:housenumber': String(4 + i) } })) });
     }
+    if (url.host === 'query.wikidata.org') return json(route, { results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' },
+      itemLabel: { value: 'Auditorio de Tenerife' }, at: { value: 'Point(-16.2505 28.4650)' }, links: { value: '40' },
+      image: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/A.jpg' } }] } });
+    if (url.host === 'www.wikidata.org') return json(route, { entities: { Q1: { sitelinks: { frwiki: { title: 'Auditorium de Tenerife' } } } } });
+    if (url.host === 'fr.wikipedia.org') {
+      if (url.pathname.includes('/summary/')) return json(route, { title: 'Résumé', extract: 'Texte simulé de Wikipédia.', content_urls: { desktop: { page: 'https://fr.wikipedia.org/wiki/X' } } });
+      return json(route, { query: { pages: { 1: { imageinfo: [{ thumburl: 'https://upload.wikimedia.org/vue.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Vue.jpg',
+        extmetadata: { Artist: { value: 'Ana' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });
+    }
+    if (url.host === 'upload.wikimedia.org' || url.pathname.startsWith('/wiki/Special:FilePath/')) return send(route, fixture('pnoa.png'), 'image/png');
     if (url.host === 'api.mangrove.reviews') {
       return json(route, { reviews: [
         { payload: { rating: 100, opinion: 'Excellentes papas arrugadas.', iat: 1790000000, metadata: { nickname: 'Ana' } } },
