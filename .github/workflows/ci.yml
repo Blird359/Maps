@@ -36,3 +36,13 @@ jobs:
         run: npm test
       - name: Build application
         run: npm run build
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v2
+        id: setup-chrome
+        with:
+          chrome-version: stable
+          install-dependencies: true
+      - name: Run browser journeys
+        run: npm run e2e
+        env:
+          CHROME: ${{ steps.setup-chrome.outputs.chrome-path }}
