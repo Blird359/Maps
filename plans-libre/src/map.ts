@@ -3,7 +3,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { TERRAIN_TILEJSON } from './config';
+import { DEFAULT_MAP_VIEW, TERRAIN_TILEJSON } from './config';
 import { bounds, zoneAt } from './coverage';
 import { IMAGERY, imageryAt, WORLD, WORLD_FADE } from './layers';
 import { buildStyle } from './map-style';
@@ -16,6 +16,8 @@ setWorkerUrl(workerUrl);
 export let map: MlMap;
 let ready = false;
 export let is3d = false;
+/** Vrai lorsque l'application démarre sans vue partagée ni vue déjà mémorisée. */
+export let initialViewIsDefault = false;
 
 const styleHooks: (() => void)[] = [];
 /** Appelé après chaque (re)chargement de style, pour replacer nos couches. */
@@ -33,9 +35,10 @@ export function createMap(container: string) {
   // Un lien #zoom/lat/lon est lu une seule fois. MapLibre ne doit pas tenir l'URL à jour : revenir en
   // arrière pour fermer un panneau ramènerait la carte à l'endroit d'avant.
   const linked = parseHash(location.hash);
+  initialViewIsDefault = !linked && !last;
   map = new MlMap({
     container, style: style(),
-    center: linked?.center ?? last?.center ?? [-4, 40], zoom: linked?.zoom ?? last?.zoom ?? 3.8,
+    center: linked?.center ?? last?.center ?? DEFAULT_MAP_VIEW.center, zoom: linked?.zoom ?? last?.zoom ?? DEFAULT_MAP_VIEW.zoom,
     bearing: linked?.bearing ?? 0, pitch: linked?.pitch ?? 0,
     maxPitch: 70, attributionControl: false,
   });
