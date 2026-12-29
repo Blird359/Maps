@@ -48,7 +48,8 @@ describe('buildManeuvers', () => {
     expect(ms[0]!.instruction).toBe('Départ');
     expect(ms.some((m) => m.instruction === 'Tournez à gauche')).toBe(true);
     expect(ms[ms.length - 1]!.instruction).toContain('arrivé');
-    expect(ms[ms.length - 1]!.time).toBe(120);
+    expect(ms[ms.length - 1]!.time).toBe(0);
+    expect(ms.slice(0, -1).reduce((sum, m) => sum + m.time, 0)).toBeCloseTo(120, 5);
   });
   it('ignore les lignes droites', () => {
     const ms = buildManeuvers([[0, 0], [0.005, 0], [0.01, 0]], 60);
