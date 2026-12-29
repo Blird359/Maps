@@ -1,8 +1,7 @@
 # Plans libre
 
 PWA de cartes en français, pensée d'abord pour l'iPhone : recherche par catégorie, fiches avec
-avis libres, itinéraires et guidage avec voiture 3D, cartes hors ligne, photos aériennes IGN
-(France et Espagne), points GPX/KML/CSV, randonnée, filtres précis et outils du quotidien.
+avis libres, itinéraires et guidage avec voiture 3D, cartes hors ligne, photos satellite et aériennes, points GPX/KML/CSV, randonnée, filtres précis et outils du quotidien.
 Aucun compte obligatoire, aucun pistage.
 
 ## Démarrer
@@ -55,7 +54,6 @@ Copier `.env.example` en `.env.local` avant le build.
 | `VITE_VALHALLA_URL` | Serveur d'itinéraires par défaut (modifiable aussi dans l'application) |
 | `VITE_PHOTON_URL` | Serveur de recherche |
 | `VITE_OVERPASS_URL` | API Overpass pour les infos complémentaires des fiches lieux |
-| `VITE_OSM_CLIENT_ID` | Facultatif : application OAuth2 déclarée sur openstreetmap.org (client public, permission « modifier la carte », adresse de retour = celle du site). Sans elle, un lien « Corriger sur openstreetmap.org » remplace l'envoi |
 
 ## Sources et conditions
 
@@ -72,10 +70,11 @@ Vérifiées en décembre 2026 ; à relire avant une mise en ligne publique.
 | [Wikimedia Commons](https://commons.wikimedia.org) | Photos libre de droits (CC) de l'API Wikimedia | Recherche par nom du lieu ; auteur et licence affichés avec chaque photo, lien vers la page du fichier |
 | [Mangrove](https://mangrove.reviews) | Avis libres (CC BY 4.0) | Lecture seule, sans compte ; format de l'API non vérifié sur le serveur réel |
 | [Valhalla FOSSGIS](https://github.com/valhalla/valhalla) | Serveur de démonstration | Tests seulement, environ 1 requête/s ; la page de conditions FOSSGIS n'a pas pu être lue |
-| [Waymarked Trails](https://hiking.waymarkedtrails.org/help/legal) | Tuiles CC BY-SA 3.0 DE | Usage modéré, pas de téléchargement en masse. Garder l'appli non commerciale ; prévenir le mainteneur avant une diffusion large |
 | [Plan IGN](https://cartes.gouv.fr/) | Données publiques IGN | Le SCAN 25 (carte de rando française) demande une clé : non utilisé |
 | [Carte raster IGN Espagne (MTN)](https://www.ign.es) | CC BY 4.0 | Attribution sur la carte |
-| [API OpenStreetMap](https://wiki.openstreetmap.org/wiki/API_v0.6) | ODbL, compte de l'utilisateur | Envoi manuel et confirmé, une étiquette à la fois |
+| [EOX Sentinel-2 cloudless 2024](https://s2maps.eu) | CC BY-NC-SA 4.0 | Mosaïque mondiale, 10 m par pixel. **Usage non commercial** ; la version 2016 (CC BY 4.0) est libre de cette condition. Attribution sur la carte |
+| [swisstopo SWISSIMAGE](https://www.swisstopo.admin.ch/en/conditions-geodata) | Libre, source à citer | Suisse ; usage raisonnable |
+| [USGS The National Map](https://basemap.nationalmap.gov) | Domaine public | États-Unis |
 
 Non intégrés : **acceslibre** (l'API exige une clé, à demander sur
 acceslibre.beta.gouv.fr ; format et accès navigateur non vérifiés), la **carte d'accessibilité
@@ -102,7 +101,7 @@ rectangle et de télécharger les tuiles de cette zone (niveaux 0 à 14) : 3 000
 50 Mo et 4 requêtes simultanées au maximum, limites fixées par les
 [conditions d'OpenFreeMap](https://openfreemap.org/tos/). Le calcul d'itinéraire hors
 ligne est une option séparée. Une zone inclut le relief Mapterhorn (dans les 50 Mo) et les
-sentiers balisés. Les photos aériennes, la couche Waymarked Trails et les cartes IGN ne sont pas incluses.
+sentiers balisés. Les photos satellite et aériennes et les cartes IGN ne sont pas incluses.
 
 ## Vie privée
 
@@ -114,12 +113,13 @@ Mangrove). Chacun de ces enrichissements se coupe dans Réglages → Confidentia
 Tripadvisor ne reçoivent rien tant qu'on ne touche pas leur lien. Leurs notes ne sont pas
 affichées dans l'application.
 
-**Ajouts** : recherche de sentiers (zone cherchée → Overpass) et couche Waymarked Trails (zone
-affichée) ; cartes IGN, seulement si activées ; arrêts sur le trajet, eau et refuges (tracé ou
-position → Overpass, à la demande) ; envoi à OpenStreetMap (après connexion et confirmation).
-Chacun se coupe dans Réglages → Confidentialité, sauf les cartes IGN, éteintes par défaut dans le
-panneau Randonnée. Balade et profil d'altitude utilisent le serveur d'itinéraires et le relief
-déjà cités. Place de la voiture et photo, réponses sur les lieux, carnet de trajets et listes
+**Ajouts** : recherche de sentiers (zone affichée → Overpass, à l'ouverture de « Randonnée ») ; photos
+satellite et aériennes, en mode Satellite seulement (zone affichée → EOX, IGN, swisstopo ou USGS) ;
+limitations de vitesse pendant un trajet en voiture (tracé à venir → serveur d'itinéraires) ; cartes
+IGN, seulement si activées ; arrêts sur le trajet, eau et refuges (tracé ou position → Overpass, à la
+demande). Les recherches et les limitations se coupent dans Réglages → Confidentialité ; les images se
+coupent en quittant le mode Satellite. Balade et profil d'altitude utilisent le serveur d'itinéraires et le relief
+déjà cités. Place de la voiture et photo, carnet de trajets et listes
 restent sur l'appareil. Pour Google, seul le composant Places UI Kit est autorisé sur
 une carte autre que la sienne (clé d'API et compte de facturation nécessaires) ; il n'est
 pas intégré.
@@ -133,17 +133,29 @@ pas intégré.
 
 ## Fonds de carte et gestes
 
-Le bouton des couches propose **Explorer**, **Satellite** (France et Espagne), **Transports** (trains,
-métro, tramway et arrêts connus du fond de carte, sans le tracé des lignes de bus) et **Manuel**
-pour tout régler. En dézoomant, la Terre est un globe. Sous le zoom 13, la voiture 3D laisse place
-à un point. Gestes : deux doigts vers le haut pour la 3D, tirer un panneau ou une fenêtre vers le bas
-pour fermer ; la liste complète est dans Réglages → Gestes. Aucune nouvelle requête vers un tiers.
+Le bouton des couches propose **Explorer**, **Satellite**, **Transports** (trains, métro, tramway,
+gares, puis arrêts de bus de près, sans le tracé des lignes de bus) et **Manuel** pour tout régler.
+En mode Satellite, une mosaïque mondiale couvre toute la Terre ; des photos détaillées la recouvrent en
+France, en Espagne, en Suisse et aux États-Unis. Ailleurs, à partir du zoom 14 elle s'efface et la carte
+normale reprend. En dézoomant, la Terre est un globe. Sous le zoom 13, la voiture 3D laisse place à un
+point. Gestes : deux doigts vers le haut pour la 3D, tirer un panneau ou une fenêtre vers le bas pour
+fermer ; la liste complète est dans Réglages → Gestes.
+
+## Pendant un trajet
+
+La position suit le tracé (virages et ronds-points sans à-coups) et le zoom s'adapte à la vitesse et à la
+prochaine manœuvre ; un zoom fait à la main le suspend 15 secondes. Les autres itinéraires restent en
+gris avec leur écart en minutes : toucher pour changer, tant que l'embranchement n'est pas dépassé.
+« Voir tout le trajet » montre la suite, « Recentrer » revient à la navigation. La limitation de vitesse
+vient d'OpenStreetMap ; « ? » quand elle est inconnue. Les panneaux routiers font foi.
 
 ## À essayer
 
-- **Randonnée** : puce « Randonnée » → « Chercher les sentiers ici » → un sentier → « Suivre ».
+- **Randonnée** : puce « Randonnée » (les sentiers proches s'affichent) → un sentier → « Suivre ».
   Activer « Pentes raides » en montagne. Télécharger la zone, puis passer en mode avion.
-- **Filtres** : « Restaurants » → « Terrasse » ; ouvrir un lieu en gris et répondre à la question.
+- **Filtres** : « Restaurants » → « Chiens » ou « Végétarien ».
+- **Trajet** : démarrer, toucher un itinéraire gris, puis « Voir tout le trajet ».
+- **Satellite** : reculer au-dessus du Sahara, puis s'approcher.
 - **Voiture** : « Ma voiture » → note et photo. Sous terre : appui long → « Voiture ici ».
 - **Itinéraire** : avertissement de fermeture, « Arrêt », « Partager l'heure », profil à pied ou à vélo.
 - **Autour de moi** : fontaines, toilettes, bancs, défibrillateurs, bornes, refuges.
@@ -159,14 +171,13 @@ pour fermer ; la liste complète est dans Réglages → Gestes. Aucune nouvelle 
   hauteurs parfois supposées par la carte, date du jour.
 - La durée d'un détour marquée « estimation » est calculée à vol d'oiseau.
 - L'arrêt sur le trajet demande une connexion.
-- La connexion et l'envoi à OpenStreetMap n'ont jamais été exécutés.
-
+- Images satellite, swisstopo, USGS et limitations de vitesse : jamais essayées sur les vrais serveurs.
 - Les tests utilisent des **tuiles et réponses simulées**, dans Chrome. Rien n'a été testé
   avec les vrais serveurs, ni sur Safari ou un appareil réel.
 - Vibrations : Android, et iPhone jusqu'à iOS 26.4 (Apple a fermé le contournement ensuite).
 - Guidage : la voix utilise celle du navigateur ; il s'arrête si l'écran est verrouillé.
 - Horaires : seules les écritures OpenStreetMap courantes sont interprétées.
-- Emprises France/Espagne simplifiées pour les photos aériennes.
+- Emprises des pays simplifiées pour les photos aériennes (une seule source nationale à la fois).
 - Routage hors connexion simplifié : sens unique basique, pas de restrictions ni d'évitements.
 
 ## Licence

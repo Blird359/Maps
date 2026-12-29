@@ -77,7 +77,16 @@ export async function mockProviders(context) {
         { payload: { rating: 75, opinion: 'Bon accueil.', iat: 1780000000 } }] });
     }
     if (url.host === 'commons.wikimedia.org') return json(route, { query: { pages: {} } });
-    if (url.host === 'valhalla1.openstreetmap.de') return json(route, mockRoute(JSON.parse(url.searchParams.get('json')).locations));
+    if (url.host === 'tiles.maps.eox.at' || url.host === 'wmts.geo.admin.ch' || url.host === 'basemap.nationalmap.gov')
+      return send(route, fixture('pnoa.png'), 'image/png');
+    if (url.host === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('trace_attributes')) {
+      const n = JSON.parse(route.request().postData()).shape.length;
+      return json(route, { edges: [{ speed_limit: 50, begin_shape_index: 0, end_shape_index: n - 1 }] });
+    }
+    if (url.host === 'valhalla1.openstreetmap.de') {
+      const query = JSON.parse(url.searchParams.get('json'));
+      return json(route, mockRoute(query.locations, query.alternates));
+    }
     return route.abort();
   });
 }
@@ -92,13 +101,19 @@ function encode6(coords) {
   return out;
 }
 
-export function mockRoute(locations) {
+export function mockRoute(locations, alternates) {
   const from = locations[0];
   // Boucle : le point le plus éloigné sert de sommet.
   const to = locations.length > 2 && locations.at(-1).lat === from.lat ? locations[2] : locations.at(-1);
+  // L'autre itinéraire passe par l'autre côté du rectangle, un peu plus longtemps.
+  const other = alternates ? { alternates: [{ trip: { status: 0, summary: { length: 0.7, time: 630 }, legs: [{ shape: encode6([[from.lon, from.lat], [to.lon, from.lat], [to.lon, to.lat]]), maneuvers: [
+    { type: 1, instruction: 'Roulez vers l’est.', time: 300, begin_shape_index: 0 },
+    { type: 15, instruction: 'Tournez à gauche.', time: 330, begin_shape_index: 1 },
+    { type: 4, instruction: 'Vous êtes arrivé.', time: 0, begin_shape_index: 2 },
+  ] }] } }] } : {};
   const corner = [from.lon, to.lat];
   const shape = [[from.lon, from.lat], corner, [to.lon, to.lat]];
-  return { trip: { status: 0, summary: { length: 0.62, time: 450 }, legs: [{ shape: encode6(shape), maneuvers: [
+  return { ...other, trip: { status: 0, summary: { length: 0.62, time: 450 }, legs: [{ shape: encode6(shape), maneuvers: [
     { type: 1, instruction: 'Roulez vers le nord.', time: 220, begin_shape_index: 0 },
     { type: 10, instruction: 'Tournez à droite dans la Calle Castillo.', time: 230, begin_shape_index: 1 },
     { type: 4, instruction: 'Vous êtes arrivé.', time: 0, begin_shape_index: 2 },

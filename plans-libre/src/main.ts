@@ -24,7 +24,6 @@ import { openFeature, showSaved } from './ui/saved';
 import { initOffline, showOffline } from './ui/offline';
 import { showSettings } from './ui/settings';
 import { haptic } from './ui/haptics';
-import { resumeUpload } from './ui/criteria';
 import { initHikeLayers } from './hike/layers';
 import { initTrailMap } from './ui/trail-map';
 import { initFollow } from './ui/follow';
@@ -93,7 +92,6 @@ document.querySelectorAll<HTMLButtonElement>('#tabbar button').forEach((b) => (b
   void reset().then(() => { tab(name); TABS[name]!(); });
 }));
 tab('explore');
-resumeUpload();
 drawCar();
 
 // Boutons flottants.

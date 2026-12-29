@@ -77,10 +77,9 @@ function content() {
       sw('photos', 'Photos des lieux', 'Envoie le nom du lieu à Wikimedia Commons.'),
       sw('reviews', 'Avis Mangrove', 'Envoie le nom et la position du lieu à mangrove.reviews.'),
       sw('externalLinks', 'Liens vers Google et Tripadvisor', 'Ouverts seulement si vous les touchez.'),
-      sw('trailSearch', 'Recherche de sentiers', 'Envoie la zone cherchée à Overpass.'),
-      sw('waymarked', 'Sentiers Waymarked Trails', 'Les tuiles de la zone affichée viennent de waymarkedtrails.org.'),
+      sw('trailSearch', 'Recherche de sentiers', 'Envoie la zone affichée à Overpass quand vous ouvrez Randonnée.'),
+      sw('speedLimit', 'Limitations de vitesse', 'Pendant un trajet en voiture, envoie le tracé à venir au serveur d’itinéraires.'),
       sw('routeSearch', 'Arrêts, eau et refuges', 'Envoie le tracé ou votre position à Overpass, seulement à la demande.'),
-      sw('osmShare', 'Partage avec OpenStreetMap', 'Propose d’envoyer vos corrections ; rien ne part sans confirmation.'),
       row('trash', 'Réinitialiser les réglages', null, () => {
         if (!confirm('Remettre tous les réglages par défaut ?')) return;
         (Object.keys(DEFAULTS) as (keyof Prefs)[]).forEach((k) => setPref(k, DEFAULTS[k] as never));

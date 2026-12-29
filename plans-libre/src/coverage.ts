@@ -26,6 +26,20 @@ export const SPAIN: Zone[] = [
   box('melilla', -3.0, 35.25, -2.9, 35.35),
 ];
 
+// La Suisse passe après la France dans les photos : son contour peut rester grossier.
+export const SWITZERLAND: Zone[] = [
+  { id: 'suisse', ring: [[5.95, 46.15], [6.8, 46.4], [7.0, 45.9], [8.4, 45.95], [9.0, 45.82], [9.3, 46.5], [10.45, 46.55],
+    [10.5, 46.95], [9.55, 47.5], [8.55, 47.8], [7.6, 47.6], [6.9, 47.4], [6.1, 46.6]] },
+];
+
+export const USA: Zone[] = [
+  { id: 'continent', ring: [[-124.8, 48.4], [-123, 49], [-95.2, 49], [-89, 48], [-83, 46], [-82.4, 43], [-79, 43.3], [-75, 45],
+    [-69.2, 47.4], [-67, 45], [-70, 41.5], [-75.5, 35.2], [-81, 31], [-80, 25], [-81.8, 24.5], [-83, 29], [-89, 30.2], [-94, 29.5],
+    [-97.3, 26], [-101, 29.7], [-106.5, 31.8], [-111, 31.3], [-117.1, 32.5], [-122, 36.5], [-124.4, 40.4]] },
+  box('alaska', -168, 54, -141, 71.5),
+  box('hawai', -160.3, 18.9, -154.8, 22.3),
+];
+
 export function inRing([x, y]: [number, number], ring: Ring): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
