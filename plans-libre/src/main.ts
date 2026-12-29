@@ -31,6 +31,7 @@ import { showHike } from './ui/hike';
 import { adminAt, adminSubject, initAdmin } from './admin';
 import { initMonuments } from './monuments';
 import { showWiki } from './ui/wiki-card';
+import { initTransit, transitClick } from './ui/transit';
 
 initAppearance();
 initPwa();
@@ -56,6 +57,7 @@ initShadows();
 initAdmin();
 initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
+initTransit();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -125,6 +127,7 @@ $('btn-layers').onclick = () => { haptic(); showLayers(); };
 const free = () => ['home', 'place', 'saved', 'results', 'hike', 'wiki'].includes(current());
 map.on('click', (e) => {
   if (!free() || Date.now() - pressed < 800) return;
+  if (transitClick(e)) return;
   const { x, y } = e.point;
   const features = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]]);
   const hit = features.find((f) => f.source === 'places');

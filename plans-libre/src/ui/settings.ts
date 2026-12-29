@@ -5,6 +5,7 @@ import { install, isStandalone } from '../pwa';
 import { iconButton, button, row, segmented, toggle } from './kit';
 import { back, push } from './nav-stack';
 import { clearRecent } from './search';
+import { forgetPace } from '../eta';
 
 type Bool = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];
 
@@ -64,7 +65,10 @@ function content() {
       sw('avoidHighways', 'Éviter les autoroutes'),
       sw('avoidFerries', 'Éviter les ferries'),
       sw('autoZoom', 'Zoom automatique'),
-      sw('navPitch', 'Vue inclinée pendant le guidage')),
+      sw('navPitch', 'Vue inclinée pendant le guidage'),
+      h('div', { className: 'setting column' },
+        h('span', { className: 'muted', textContent: 'Les durées s’ajustent à votre rythme observé pendant le guidage (gardé sur cet appareil).' }),
+        button('Oublier mon rythme', () => { forgetPace(); toast('Rythme oublié.'); }))),
     section('Véhicule',
       seg('vehicle', 'Icône en voiture', [['voiture', 'Voiture 3D'], ['fleche', 'Flèche']]),
       seg('carColor', 'Couleur', [['modele', 'Origine'], ['bleu', 'Bleu'], ['rouge', 'Rouge'], ['blanc', 'Blanc'], ['noir', 'Noir']]),
@@ -81,6 +85,7 @@ function content() {
       sw('speedLimit', 'Limitations de vitesse', 'Pendant un trajet en voiture, envoie le tracé à venir au serveur d’itinéraires.'),
       sw('adminNames', 'Régions et départements', 'Envoie la zone affichée à Overpass ; leurs fiches interrogent Wikipédia et Wikidata.'),
       sw('monuments', 'Grands monuments', 'Envoie la zone affichée à Wikidata ; les photos viennent de Wikimedia Commons.'),
+      sw('transitOnline', 'Lignes et horaires des transports', 'En mode Transports : la zone affichée est envoyée à Overpass (lignes) et à Transitous (arrêts, horaires).'),
       sw('routeSearch', 'Arrêts, eau et refuges', 'Envoie le tracé ou votre position à Overpass, seulement à la demande.'),
       row('trash', 'Réinitialiser les réglages', null, () => {
         if (!confirm('Remettre tous les réglages par défaut ?')) return;

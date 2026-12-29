@@ -272,14 +272,16 @@ await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, cont
   }
   await page.getByText(/Hors du tracé/).first().waitFor({ timeout: 8000 });
   await shot(page, '22-ecart');
-  await page.getByRole('button', { name: 'Affichage sombre et économe' }).click();
-  await shot(page, '23-econome');
-  await page.locator('#eco').click();
+  await page.getByRole('button', { name: 'Chiffres en grand sur fond sombre' }).first().click();
+  await shot(page, '23-grand-ecran');
+  await page.locator('#eco').getByRole('button', { name: 'Chiffres en grand sur fond sombre' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Reprendre' }).click();
   await page.getByRole('button', { name: 'Sécurité et coordonnées' }).click();
   await settle(page, 800);
   await shot(page, '24-securite');
   await page.getByRole('button', { name: 'Fermer' }).last().click();
-  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
   await settle(page);
   assert.equal(await page.isVisible('#guide'), false);
 });
@@ -366,11 +368,17 @@ await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page
   await page.reload();
   await settle(page, 2000);
   await chips.getByRole('button', { name: 'Randonnée' }).dispatchEvent('click');
-  await page.getByRole('button', { name: 'Balade' }).dispatchEvent('click');
-  await page.getByRole('button', { name: 'Proposer une boucle' }).click();
-  await page.getByRole('heading', { name: /Boucle à pied/ }).waitFor({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Boucles' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Proposer des boucles' }).dispatchEvent('click');
+  await page.getByRole('button', { name: /Proposer d’autres boucles/ }).waitFor({ timeout: 60_000 });
   await settle(page);
-  await shot(page, '31-balade');
+  await shot(page, '31-boucles');
+  await page.locator('#sheet .transit-row').first().dispatchEvent('click');
+  await page.getByRole('heading', { name: /Boucle 1/ }).waitFor();
+  await settle(page);
+  await shot(page, '31b-boucle');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await settle(page);
   await page.getByRole('button', { name: 'Fermer' }).click();
   await settle(page);
   await page.getByRole('button', { name: 'Carnet' }).dispatchEvent('click');
@@ -439,6 +447,45 @@ await run('fonds de carte, globe et gestes', {}, async ({ page, context, url }) 
   await settle(page, 2500);
   assert.equal(await page.evaluate(() => window.__map.getProjection().type), 'globe');
   await shot(page, '36-globe');
+});
+
+await run('transports : lignes en couleur et horaires', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(url + '#15/28.4650/-16.2505');
+  await settle(page, 2000);
+  await page.locator('#btn-layers').click();
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: /lignes? ici/ }).waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, '40-lignes');
+  await page.getByRole('button', { name: /lignes? ici/ }).click();
+  await settle(page, 600);
+  await shot(page, '41-liste');
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await settle(page, 600);
+  const at = await page.evaluate(() => window.__map.project([-16.2521, 28.4644]));
+  await page.mouse.click(at.x, at.y);
+  await page.getByText(/Intercambiador/).first().waitFor();
+  await page.getByText(/en direct/).first().waitFor();
+  await shot(page, '42-horaires');
+});
+
+await run('options du trajet', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.addInitScript(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d.text); }; });
+  await page.goto(url + '#16/28.4640/-16.2515');
+  await settle(page, 2000);
+  await page.locator('#btn-directions').click();
+  await page.getByRole('searchbox').fill('Plaza');
+  await page.getByRole('button', { name: /Plaza de España/ }).first().click();
+  await page.getByRole('button', { name: 'Démarrer' }).click({ timeout: 10_000 });
+  await settle(page);
+  await page.getByRole('button', { name: 'Options du trajet' }).click();
+  await settle(page, 600);
+  await shot(page, '43-options');
+  await page.getByRole('button', { name: 'Envoyer l’heure d’arrivée', exact: true }).click();
+  assert.match((await page.evaluate(() => window.__shared))[0], /J’arrive à .* vers/);
 });
 
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {

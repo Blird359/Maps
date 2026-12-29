@@ -6,7 +6,9 @@ export interface Folder { id: string; name: string; visible: boolean; features: 
 /** Route OSM téléchargée (Overpass « out geom »). */
 export interface OsmWay { id: number; tags?: Record<string, string>; geometry: { lat: number; lon: number }[] }
 /** Zone téléchargée pour les itinéraires hors connexion. bbox = [ouest, sud, est, nord]. */
-export interface ZoneData { id: string; name: string; bbox: [number, number, number, number]; ways: OsmWay[]; createdAt: number }
+export interface ZoneData { id: string; name: string; bbox: [number, number, number, number]; ways: OsmWay[]; createdAt: number;
+  /** Feux de circulation [lon, lat], pour estimer les durées. */
+  signals?: [number, number][] }
 
 let db: Promise<IDBPDatabase> | null = null;
 const open = () => (db ??= openDB('plans-libre', 2, {

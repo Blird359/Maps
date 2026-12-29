@@ -46,7 +46,7 @@ function list() {
 function draw() {
   const layer = $('draw');
   let rect: Rect | null = null;
-  let withRoutes = false;
+  let withRoutes = true;
   let controller: AbortController | null = null;
   let busy = false;
 

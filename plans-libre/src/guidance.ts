@@ -2,6 +2,7 @@ import length from '@turf/length';
 import nearestPointOnLine from '@turf/nearest-point-on-line';
 import { lineString, point } from '@turf/helpers';
 import type { Route } from './routing';
+import { cumulativeTimes, timeAt } from './eta';
 
 export interface Progress {
   offRoute: number;       // distance au tracé, en mètres
@@ -10,6 +11,8 @@ export interface Progress {
   instruction: string;    // prochaine manœuvre
   toManeuver: number;     // mètres avant celle-ci
   arrived: boolean;
+  along: number;          // mètres parcourus sur le tracé
+  planned: number;        // secondes prévues pour arriver là
 }
 
 export function createTracker(route: Route) {
@@ -19,6 +22,8 @@ export function createTracker(route: Route) {
   for (let i = 1; i < route.coords.length; i++)
     at.push(at[i - 1]! + length(lineString([route.coords[i - 1]!, route.coords[i]!]), { units: 'meters' }));
   const total = at[at.length - 1]!;
+  const times = cumulativeTimes(route);
+  const end = times[times.length - 1] ?? 0;
 
   return (position: [number, number]): Progress => {
     const snap = nearestPointOnLine(line, point(position), { units: 'meters' });
@@ -28,7 +33,8 @@ export function createTracker(route: Route) {
     const next = route.maneuvers.find((m) => (at[m.index] ?? total) > along + 8) ?? route.maneuvers[route.maneuvers.length - 1]!;
     return {
       offRoute, remaining,
-      seconds: total ? (route.seconds * remaining) / total : 0,
+      seconds: Math.max(0, end - timeAt(at, times, along)),
+      along, planned: timeAt(at, times, along),
       instruction: next.instruction,
       toManeuver: Math.max(0, (at[next.index] ?? total) - along),
       arrived: remaining < 25 && offRoute < 40,

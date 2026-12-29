@@ -4,7 +4,11 @@ import { $, h, settings, toast } from '../dom';
 import { map, onStyle, set3d, is3d } from '../map';
 import { follow, followMode, keepAwake, lastFix, onFix, onModeChange, setCameraZoom, setDriving, resumeCameraZoom, startWatching, type Fix } from '../location';
 import { fetchRoutes, formatDistance, formatDuration, MODES, type Mode, type Route } from '../routing';
-import { computeOfflineRoute } from '../offline-route';
+import { computeOfflineRoutes } from '../offline-route';
+import { calibrate, createPaceMeter, paceFactor, paceLearned } from '../eta';
+import { showGuideMenu } from './guide-menu';
+import { saveCar } from '../daily/car';
+import { drawCar } from './car';
 import { createTracker } from '../guidance';
 import { maneuverIcon, maneuverIconSvg } from '../maneuver';
 import { prefs, setPref } from '../prefs';
@@ -95,6 +99,21 @@ const fitRoute = () => {
   map.fitBounds(b, { padding: sheetPadding(), maxZoom: 16, bearing: 0, duration: prefs.animations ? 700 : 0 });
 };
 
+/** Itinéraires en ligne, sinon calculés sur l'appareil ; les durées suivent le rythme observé. */
+async function computeRoutes(from: { lon: number; lat: number }, to: { lon: number; lat: number }, mode: Mode, stop: Place | null, signal?: AbortSignal): Promise<Route[]> {
+  const request = { ...options(), ...(stop ? { via: [stop] } : { alternates: 2 }) };
+  let found: Route[] | null = null;
+  if (navigator.onLine) {
+    try { found = await fetchRoutes(from, to, mode, request, signal); }
+    catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      // Serveur injoignable : on tente une zone téléchargée avant d'abandonner.
+      try { found = await computeOfflineRoutes(from, to, mode, request); } catch { throw e; }
+    }
+  } else found = await computeOfflineRoutes(from, to, mode, request);
+  return found.map((r) => calibrate(r));
+}
+
 const arrival = (seconds: number) => new Date(Date.now() + seconds * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const options = () => ({ avoidTolls: prefs.avoidTolls, avoidHighways: prefs.avoidHighways, avoidFerries: prefs.avoidFerries });
 
@@ -134,6 +153,11 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
     openSheet(r ? [
       h('p', { className: 'muted', textContent: `Arrivée vers ${arrival(r.seconds)}${chosen ? '' : ' · itinéraire recommandé'}${routes.length > 1 ? ` · ${routes.length - 1} autre(s) en gris` : ''}` }),
       arrivalLine(r.seconds),
+      h('p', { className: 'muted', textContent: [
+        r.offline ? 'Calculé sur l’appareil (hors connexion).' : null,
+        paceLearned(r.mode) ? 'Durée ajustée à votre rythme observé.'
+          : r.mode === 'auto' ? 'Durée avec 10 % de marge, sans trafic en direct.' : null,
+      ].filter(Boolean).join(' ') }),
       stop ? h('p', { className: 'muted' }, `Arrêt : ${stop.name} `, button('Retirer', () => { stop = null; void compute(); }, { icon: 'close' })) : null,
       h('div', { className: 'chips' },
         canGo ? button('Démarrer', () => start(), { icon: 'navigation', kind: 'primary' }) : button('Aperçu seulement', () => toast('Choisissez « Votre position » comme départ pour être guidé.'), { icon: 'info' }),
@@ -244,17 +268,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
     message = 'Calcul de l’itinéraire…';
     render();
     try {
-      let result: Route[] | null = null;
-      if (navigator.onLine) {
-        try { result = await fetchRoutes(a, b, mode, { ...options(), ...(stop ? { via: [stop] } : { alternates: 2 }) }, signal); }
-        catch (e) {
-          if ((e as Error).name === 'AbortError') return;
-          // Serveur injoignable : on tente une zone téléchargée avant d'abandonner.
-          if (stop) throw e; // le calcul hors ligne ne gère pas les arrêts
-          try { result = [await computeOfflineRoute(a, b, mode)]; } catch { throw e; }
-        }
-      } else if (stop) throw new Error('Un arrêt demande une connexion.');
-      else result = [await computeOfflineRoute(a, b, mode)];
+      const result = await computeRoutes(a, b, mode, stop, signal);
       if (signal.aborted || current() !== 'directions') return;
       routes = result;
       loading = false;
@@ -308,6 +322,7 @@ let active: (() => void) | null = null;
 interface Session {
   destination: Place; mode: Mode; track: ReturnType<typeof createTracker>; path: Path; limits: ReturnType<typeof createLimits> | null; limit: Limit;
   forks: Map<Route, number>; offCount: number; rerouting: boolean; lastReroute: number; was3d: boolean; spoken: string; arrived: boolean; stop: Place | null;
+  meter: ReturnType<typeof createPaceMeter>;
   progress?: ReturnType<ReturnType<typeof createTracker>>;
 }
 let session: Session | null = null;
@@ -317,6 +332,7 @@ function follows(s: Session) {
   const r = route()!;
   s.path = createPath(r.coords);
   s.track = createTracker(r);
+  s.meter.reset();
   s.offCount = 0;
   s.spoken = '';
   s.limits?.stop();
@@ -395,7 +411,7 @@ function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
       closeSheet();
       const r = route()!;
       session = { destination, mode, track: createTracker(r), path: createPath(r.coords), limits: null, limit: null, forks: new Map(),
-        offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false, stop };
+        offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false, stop, meter: createPaceMeter() };
       follows(session);
       map.on('click', pickDuringTrip);
       // La mention des sources se replie (bouton « i ») pour ne pas passer sous les compteurs.
@@ -415,6 +431,7 @@ function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
       if (!session) return;
       const { was3d } = session;
       session.limits?.stop();
+      session.meter.save(session.mode);
       session = null;
       map.off('click', pickDuringTrip);
       clearRoutes(); // sinon le tracé reste affiché après « Quitter »
@@ -453,12 +470,51 @@ function renderGuide(progress?: ReturnType<ReturnType<typeof createTracker>>) {
       h('div', { className: `speed${typeof s.limit === 'number' && speed > (prefs.units === 'mi' ? s.limit / 1.609344 : s.limit) + 3 ? ' over' : ''}` },
         h('b', { textContent: String(speed) }), h('span', { textContent: prefs.units === 'mi' ? 'mph' : 'km/h' })),
       limitSign(s)) : h('span', {}),
-    h('div', { className: 'eta' },
+    h('button', { type: 'button', className: 'eta', 'aria-label': 'Options du trajet', onclick: guideMenu },
       h('b', { textContent: s.arrived ? 'Arrivé' : formatDuration(seconds) }),
-      h('span', { className: 'muted', textContent: s.arrived ? s.destination.name : `${formatDistance(meters, prefs.units)} · ${arrival(seconds)}` })),
-    iconButton(prefs.voice ? 'volume' : 'mute', prefs.voice ? 'Couper la voix' : 'Activer la voix', () => { setPref('voice', !prefs.voice); if (!prefs.voice) speechSynthesis?.cancel(); renderGuide(progress); }, 'round'),
+      h('span', { className: 'muted', textContent: s.arrived ? s.destination.name : `${formatDistance(meters, prefs.units)} · ${arrival(seconds)}` }),
+      h('span', { className: 'grip', textContent: '⌃ Options' })),
+    iconButton(prefs.voice ? 'volume' : 'mute', prefs.voice ? 'Couper la voix' : 'Activer la voix', toggleVoice, 'round'),
     iconButton('route', 'Voir tout le trajet', overview, 'round'),
     button('Quitter', () => reset(), { kind: 'danger', icon: 'close' }));
+}
+
+function toggleVoice() {
+  setPref('voice', !prefs.voice);
+  if (!prefs.voice) speechSynthesis?.cancel();
+  renderGuide();
+}
+
+/** Ajoute ou retire un arrêt et recalcule depuis la position actuelle. */
+function changeStop(stop: Place | null) {
+  const s = session;
+  if (!s) return;
+  if (!lastFix) return toast('Position inconnue pour le moment.');
+  s.stop = stop;
+  toast('Recalcul…');
+  void reroute(lastFix);
+}
+
+/** Options ouvertes en touchant la barre du bas (ou en la tirant vers le haut). */
+function guideMenu() {
+  const s = session;
+  const r = route();
+  if (!s || !r) return;
+  const seconds = s.progress?.seconds ?? r.seconds;
+  showGuideMenu({
+    destination: s.destination, mode: s.mode, route: r, stop: s.stop,
+    seconds, meters: s.progress?.remaining ?? r.meters, along: s.progress?.along ?? 0,
+    options: options(),
+    overview, toggleVoice, changeStop,
+    reroute: () => { if (lastFix) void reroute(lastFix); else toast('Position inconnue pour le moment.'); },
+    parkHere: () => {
+      if (!lastFix) return toast('Position inconnue pour le moment.');
+      const saved = saveCar({ lon: lastFix.lon, lat: lastFix.lat, accuracy: lastFix.accuracy, time: Date.now() });
+      drawCar();
+      toast(saved ? 'Place de la voiture enregistrée.' : 'Stockage plein : place non enregistrée.');
+    },
+    quit: () => void reset(),
+  });
 }
 
 function update(fix: Fix) {
@@ -468,6 +524,9 @@ function update(fix: Fix) {
   if (s.stop && distance([fix.lon, fix.lat], [s.stop.lon, s.stop.lat]) < 60) s.stop = null;
   const p = s.track([fix.lon, fix.lat]);
   const along = s.path.total - p.remaining;
+  // Rythme réel comparé au temps prévu, tant qu'on suit bien le tracé.
+  if (p.offRoute < 30) s.meter.sample(fix.time, p.planned / (route()!.factor ?? paceFactor(s.mode)), fix.speed);
+  else s.meter.reset();
   s.limit = s.limits?.at(along) ?? null;
   if (p.offRoute < 30) dropPassed(s, along);
   if (prefs.autoZoom) setCameraZoom(navZoom(s.mode, fix.speed, p.toManeuver));
@@ -500,9 +559,7 @@ async function reroute(fix: Fix) {
   s.rerouting = true;
   s.lastReroute = Date.now();
   try {
-    const next = navigator.onLine
-      ? await fetchRoutes(fix, s.destination, s.mode, { ...options(), ...(s.stop ? { via: [s.stop] } : { alternates: 2 }) })
-      : [await computeOfflineRoute(fix, s.destination, s.mode)];
+    const next = await computeRoutes(fix, s.destination, s.mode, s.stop);
     if (session !== s) return;
     routes = next;
     chosen = 0;
@@ -513,6 +570,14 @@ async function reroute(fix: Fix) {
 }
 
 export function initDirections() {
+  // Tirer la barre du bas vers le haut ouvre aussi les options.
+  let from: number | null = null;
+  const bar = $('guide-bottom');
+  bar.addEventListener('touchstart', (e) => { from = e.touches[0]!.clientY; }, { passive: true });
+  bar.addEventListener('touchend', (e) => {
+    if (session && from !== null && from - e.changedTouches[0]!.clientY > 40) guideMenu();
+    from = null;
+  });
   onStyle(draw);
   onFix((fix) => { active?.(); update(fix); });
   onModeChange(() => { $('recenter').hidden = !session || followMode() !== 'off'; });

@@ -300,9 +300,9 @@ input.switch:not([switch]), input.switch { flex: none; width: 46px; height: 28px
 .profile svg { width: 100%; height: 90px; color: var(--accent); }
 .profile .line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .profile .area { fill: currentColor; opacity: .18; }
-#eco { position: fixed; inset: 0; z-index: 20; background: #000; color: #9aa4b2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }
+#eco { --fg: #eef1f5; --muted: #9aa4b2; --bg: #000; --line: #343c47; position: fixed; inset: 0; z-index: 8; overflow-y: auto; background: #000; color: #9aa4b2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; text-align: center; padding: 24px 16px; }
 #eco[hidden] { display: none; }
-#eco b { font-size: 3.5rem; }
+#eco .metric b { color: #fff; }
 #eco.warn { color: #ff8a80; }
 .coords { padding: 8px 16px; font-size: 1.2rem; font-weight: 700; user-select: text; }
 body[data-screen='hike'] #tabbar, body[data-screen='trail'] #tabbar { display: none; }
@@ -365,3 +365,34 @@ textarea.note { width: 100%; box-sizing: border-box; font: inherit; color: inher
 .wiki-photos img { width: 100%; height: 180px; object-fit: cover; border-radius: 16px; display: block; }
 .wiki-photos figcaption { font-size: .7rem; color: var(--muted); padding-top: 3px; }
 body[data-screen='wiki'] :is(#tabbar, #btn-directions) { display: none; }
+
+/* Barre du bas pendant le guidage : toute la zone centrale ouvre les options. */
+button.eta { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
+.grip { font-size: .68rem; color: var(--muted); }
+
+/* Transports en commun. */
+.transit-chip { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 14px); padding: 9px 16px; border: 0; border-radius: 20px; background: var(--bg); color: var(--accent); font: inherit; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+body:is([data-screen='guidance'], [data-screen='directions'], [data-screen='draw'], [data-screen='place'], [data-screen='hike'], [data-screen='results'], [data-screen='saved'], [data-screen='offline']) .transit-chip { display: none; }
+.line-badge { flex: none; min-width: 34px; max-width: 84px; overflow: hidden; padding: 4px 7px; border-radius: 7px; text-align: center; font-weight: 800; font-size: .85rem; white-space: nowrap; }
+.dialog .transit-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px; text-align: left; }
+.transit-row .row-text { flex: 1; min-width: 0; }
+.waits { display: grid; justify-items: end; font-size: .8rem; color: var(--muted); }
+.waits span:first-child { font-size: 1rem; font-weight: 700; color: var(--fg); }
+.waits .live:first-child { color: var(--ok); }
+.waits .cancelled { color: var(--danger); text-decoration: line-through; }
+
+/* Sortie sportive : des chiffres lisibles en courant. */
+#guide small { display: block; opacity: .85; font-size: .78rem; }
+.sport { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+.metric b { display: block; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.metric span { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mini-profile svg { display: block; width: 100%; height: 40px; }
+.mini-profile .area { fill: var(--accent-soft); }
+.mini-profile .line { stroke: #c2185b; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.sport-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.sport-actions .btn { padding: 0 12px; }
+.metrics.big { grid-template-columns: repeat(2, 1fr); gap: 18px 8px; width: 100%; }
+.metrics.big .metric b { font-size: clamp(2rem, 11vw, 3.4rem); }
+.sport-actions { flex-wrap: nowrap; }
+.sport-actions .btn { padding: 0 9px; font-size: .82rem; }

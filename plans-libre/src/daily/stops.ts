@@ -60,7 +60,9 @@ export async function refineStops(stops: Stop[], from: LonLat, to: LonLat, route
   for (let i = 0; i < Math.min(count, out.length); i++) {
     try {
       const [detour] = await fetchRoutes(from, to, route.mode, { ...options, via: [out[i]!.place] }, signal);
-      out[i] = { ...out[i]!, extra: Math.max(0, detour!.seconds - route.seconds), exact: true };
+      // Comparaison sans la correction de rythme, appliquée ensuite au détour seul.
+      const factor = route.factor ?? 1;
+      out[i] = { ...out[i]!, extra: Math.max(0, detour!.seconds - route.seconds / factor) * factor, exact: true };
     } catch { if (signal?.aborted) break; }
   }
   // Les détours calculés d'abord, puis les estimations.
