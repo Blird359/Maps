@@ -15,8 +15,8 @@ export const transitRouteCasingLayer: LayerSpecification = {
   layout: { 'line-cap': 'round', 'line-join': 'round' },
   paint: {
     'line-color': '#111827',
-    'line-opacity': 0.72,
-    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 14, 3.8, 18, 6],
+    'line-opacity': 0.62,
+    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.5, 14, 2.5, 18, 4],
   },
 };
 
@@ -30,7 +30,7 @@ export const transitRouteColorLayer: LayerSpecification = {
   layout: { 'line-cap': 'round', 'line-join': 'round' },
   paint: {
     'line-color': ['to-color', ['get', 'route_1_colour'], '#8e24aa'],
-    'line-opacity': 0.92,
-    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 14, 2.2, 18, 4.5],
+    'line-opacity': 0.88,
+    'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 14, 1.5, 18, 2.8],
   },
 };
