@@ -25,6 +25,27 @@ async function run(name, options, fn) {
 const HERE = '#16.3/28.4636/-16.2518';
 const shot = (page, n) => page.screenshot({ path: `shots/${n}.png` });
 
+await run('premier lancement : Paris par défaut', { extra: { permissions: [] } }, async ({ page, url }) => {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__map?.isStyleLoaded());
+  const view = await page.evaluate(() => ({
+    center: window.__map.getCenter().toArray(),
+    zoom: window.__map.getZoom(),
+  }));
+  assert.ok(Math.abs(view.center[0] - 2.3522) < 0.001, 'longitude initiale de Paris');
+  assert.ok(Math.abs(view.center[1] - 48.8566) < 0.001, 'latitude initiale de Paris');
+  assert.ok(view.zoom >= 12, 'zoom de ville au premier lancement');
+  await shot(page, '00-premier-lancement-paris');
+});
+
+await run('premier lancement : recentrage GPS autorisé', {}, async ({ page, url }) => {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__map?.getZoom() >= 14 && Math.abs(window.__map.getCenter().lat - 28.4636) < 0.001, null, { timeout: 10_000 });
+  const view = await page.evaluate(() => window.__map.getCenter().toArray());
+  assert.ok(Math.abs(view[0] - (-16.2518)) < 0.001, 'longitude GPS après autorisation');
+});
+
+
 await run('accueil, catégories, fiche, avis', {}, async ({ page, url }) => {
   await page.goto(url + HERE);
   await settle(page, 3000);
