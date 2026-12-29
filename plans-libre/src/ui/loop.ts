@@ -22,7 +22,7 @@ export function showLoop(startOverride?: LngLat) {
     d.close();
     toast('Touchez la carte pour choisir le point de départ.');
     map.once('click', (event) => showLoop([event.lngLat.lng, event.lngLat.lat]));
-  }, { icon: 'map-pin' });
+  }, { icon: 'pin' });
   const d = dialog('Balade',
     segmented('Moyen', [['pedestrian', 'À pied'], ['bicycle', 'À vélo']], mode, (v) => (mode = v)),
     segmented('Durée', [['30', '30 min'], ['60', '1 h'], ['90', '1 h 30'], ['120', '2 h']], minutes, (v) => (minutes = v)),
