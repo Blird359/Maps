@@ -5,7 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { TERRAIN_TILEJSON } from './config';
 import { bounds, zoneAt } from './coverage';
-import { OVERLAYS } from './layers';
+import { IMAGERY, imageryAt, WORLD, WORLD_FADE } from './layers';
 import { buildStyle } from './map-style';
 import { isDark, onPrefs, prefs, resolveMapStyle, type Prefs } from './prefs';
 import { settings, toast } from './dom';
@@ -29,11 +29,16 @@ const currentKey = () => `${resolveMapStyle()}|${prefs.labelScale}`;
 export function createMap(container: string) {
   const last = settings.get<{ center: [number, number]; zoom: number } | null>('view', null);
   styleKey = currentKey();
+  // Un lien #zoom/lat/lon est lu une seule fois. MapLibre ne doit pas tenir l'URL à jour : revenir en
+  // arrière pour fermer un panneau ramènerait la carte à l'endroit d'avant.
+  const linked = parseHash(location.hash);
   map = new MlMap({
     container, style: style(),
-    center: last?.center ?? [-4, 40], zoom: last?.zoom ?? 3.8,
-    maxPitch: 70, attributionControl: false, hash: true,
+    center: linked?.center ?? last?.center ?? [-4, 40], zoom: linked?.zoom ?? last?.zoom ?? 3.8,
+    bearing: linked?.bearing ?? 0, pitch: linked?.pitch ?? 0,
+    maxPitch: 70, attributionControl: false,
   });
+  if (linked) history.replaceState(history.state, '', location.pathname + location.search);
   map.addControl(new AttributionControl({
     compact: true,
     customAttribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · données <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution">Mapterhorn</a>',
@@ -66,6 +71,12 @@ export function createMap(container: string) {
   return map;
 }
 
+export function parseHash(hash: string) {
+  const [zoom, lat, lon, bearing = 0, pitch = 0] = hash.replace(/^#/, '').split('/').map(Number);
+  if (![zoom, lat, lon, bearing, pitch].every((n) => Number.isFinite(n)) || Math.abs(lat!) > 90) return null;
+  return { zoom: zoom!, center: [lon!, lat!] as [number, number], bearing, pitch };
+}
+
 let scale: IControl | null = null;
 let zoom: IControl | null = null;
 function applyControls() {
@@ -96,42 +107,52 @@ function addSources() {
   map.addSource('hillshade-dem', { type: 'raster-dem', url: TERRAIN_TILEJSON, encoding: 'terrarium', tileSize: 512 });
 }
 
-const SATELLITE = OVERLAYS.filter((o) => o.id !== 'ign-plan');
-export const satelliteAvailable = () => SATELLITE.some((o) => zoneAt(o.zones, map.getCenter().toArray()));
-
-/** Les photos aériennes ne sont demandées que là où elles existent ; elles restent sous les routes nommées. */
+/**
+ * Photos : une mosaïque satellite mondiale (Sentinel-2, 10 m par pixel) sous les photos aériennes
+ * nationales. De près, là où seule la mosaïque existe, elle s'efface et laisse voir la carte.
+ */
 function syncSatellite() {
   if (!ready) return;
-  for (const def of SATELLITE) {
-    const zone = prefs.satellite ? zoneAt(def.zones, map.getCenter().toArray()) : undefined;
-    for (const z of def.zones) {
-      const id = `${def.id}-${z.id}`;
-      if (z.id === zone?.id) {
-        if (!map.getSource(id)) map.addSource(id, { type: 'raster', tiles: [def.tiles], tileSize: 256, maxzoom: def.maxzoom, bounds: bounds(z.ring), attribution: def.attribution });
-        if (!map.getLayer(id)) map.addLayer({ id, type: 'raster', source: id }, 'boundary');
-      } else if (map.getLayer(id)) {
-        map.removeLayer(id);
-        map.removeSource(id);
-      }
+  if (prefs.satellite && !map.getLayer(WORLD.id)) {
+    map.addSource(WORLD.id, { type: 'raster', tiles: [WORLD.tiles], tileSize: 256, maxzoom: WORLD.maxzoom, attribution: WORLD.attribution });
+    map.addLayer({ id: WORLD.id, type: 'raster', source: WORLD.id, maxzoom: WORLD_FADE[1],
+      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], WORLD_FADE[0], 1, WORLD_FADE[1], 0] } }, 'boundary');
+  } else if (!prefs.satellite) drop(WORLD.id);
+
+  const here = prefs.satellite && map.getZoom() >= 6 ? imageryAt(map.getCenter().toArray()) : undefined;
+  for (const def of IMAGERY) for (const z of def.zones) {
+    const id = `${def.id}-${z.id}`;
+    if (def !== here?.def || z !== here.zone) drop(id);
+    else if (!map.getLayer(id)) {
+      map.addSource(id, { type: 'raster', tiles: [def.tiles], tileSize: 256, maxzoom: def.maxzoom, bounds: bounds(z.ring), attribution: def.attribution });
+      map.addLayer({ id, type: 'raster', source: id }, 'boundary');
     }
   }
 }
+function drop(id: string) {
+  if (map.getLayer(id)) map.removeLayer(id);
+  if (map.getSource(id)) map.removeSource(id);
+}
 
-/** Mode « Transports » : voies ferrées, métro, tramway et arrêts connus du fond de carte. */
-const TRANSIT = ['transit-rail', 'transit-stops', 'transit-names'];
+/** Mode « Transports » : voies ferrées, métro, tramway, gares, puis arrêts de bus de près. */
+const TRANSIT = ['transit-rail', 'transit-bus', 'transit-stations'];
 function syncTransit() {
   if (!prefs.transit) return TRANSIT.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
   if (map.getLayer('transit-rail')) return;
   const before = map.getLayer('road-name') ? 'road-name' : undefined;
-  const stops: FilterSpecification = ['match', ['get', 'class'], ['railway', 'bus', 'ferry_terminal'], true, false];
   map.addLayer({ id: 'transit-rail', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation',
     filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['match', ['get', 'class'], 'transit', '#8e24aa', '#1565c0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.2, 12, 3.5, 18, 8] } }, before);
-  map.addLayer({ id: 'transit-stops', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 12, filter: stops,
-    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 17, 8], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff',
-      'circle-color': ['match', ['get', 'class'], 'bus', '#00897b', 'ferry_terminal', '#0277bd', '#1565c0'] } });
-  map.addLayer({ id: 'transit-names', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 14, filter: stops,
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top' },
+    paint: { 'line-color': ['match', ['get', 'class'], 'transit', '#8e24aa', '#1565c0'], 'line-opacity': 0.8,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 12, 2, 18, 5] } }, before);
+  map.addLayer({ id: 'transit-bus', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16,
+    filter: ['==', ['get', 'class'], 'bus'],
+    paint: { 'circle-radius': 4, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff', 'circle-color': '#00897b' } });
+  // Icône et nom dans la même couche : les doublons proches d'une gare se masquent d'eux-mêmes.
+  map.addLayer({ id: 'transit-stations', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 11,
+    filter: ['match', ['get', 'class'], ['railway', 'ferry_terminal'], true, false],
+    layout: { 'icon-image': ['match', ['get', 'class'], 'ferry_terminal', 'stop-ferry', 'stop-rail'], 'icon-padding': 14,
+      'text-field': ['step', ['zoom'], '', 13.5, ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12,
+      'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-optional': true, 'text-padding': 14 },
     paint: { 'text-color': '#0d47a1', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
 }
 
@@ -146,6 +167,8 @@ export function applyLayers() {
   map.setLayoutProperty('building-3d', 'visibility', is3d && prefs.buildings3d ? 'visible' : 'none');
   map.setTerrain(is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
   if (map.getLayer('poi')) {
+    // En mode Transports, les commerces s'effacent jusqu'à ce qu'on regarde une rue de près.
+    map.setLayerZoomRange('poi', prefs.transit ? 16.5 : 14, 24);
     map.setLayoutProperty('poi', 'visibility', prefs.poi === 'aucun' ? 'none' : 'visible');
     map.setFilter('poi', ['all', ['has', 'name'], ['<=', ['coalesce', ['get', 'rank'], 99], prefs.poi === 'peu' ? 8 : 60]]);
   }

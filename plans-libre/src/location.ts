@@ -5,6 +5,7 @@ import { createFilter, type Estimate } from './position-filter';
 import { circle, distance, metersPerPixel, type LngLat } from './geo';
 import { prefs, onPrefs } from './prefs';
 import { h, settings, toast } from './dom';
+import type { Path } from './path';
 
 export type Fix = Estimate;
 export type FollowMode = 'off' | 'follow' | 'compass';
@@ -18,7 +19,12 @@ let compass: number | null = null;
 let mode: FollowMode = 'off';
 let frame = 0;
 let driving = false;
-let snap: ((p: LngLat) => LngLat) | null = null;
+let path: Path | null = null;
+let railS: number | null = null; // mètres parcourus sur l'itinéraire, tels qu'affichés
+let fixOnPath: { fix: Fix; s: number; off: number } | null = null;
+let wantedZoom: number | null = null;
+let holdZoomUntil = 0;
+let touching = false;
 export let lastFix: Fix | null = null;
 export const lastKnown = () => settings.get<LngLat | null>('lastPosition', null);
 
@@ -28,12 +34,21 @@ const modeListeners: ((m: FollowMode) => void)[] = [];
 export const onModeChange = (fn: (m: FollowMode) => void) => void modeListeners.push(fn);
 export const followMode = () => mode;
 
-/** Voiture pendant le guidage routier, et recalage visuel sur l'itinéraire. */
-export function setDriving(on: boolean, snapper: ((p: LngLat) => LngLat) | null = null) {
+/** Voiture pendant le guidage routier ; la position affichée suit alors l'itinéraire. */
+export function setDriving(on: boolean, route: Path | null = null) {
   driving = on;
-  snap = snapper;
+  path = route;
+  railS = null;
+  fixOnPath = null;
   animate();
 }
+
+/** Zoom visé par le guidage ; la caméra le rejoint en douceur. Un zoom fait à la main le suspend. */
+export function setCameraZoom(zoom: number | null) {
+  wantedZoom = zoom;
+  if (zoom !== null) animate();
+}
+export function resumeCameraZoom() { holdZoomUntil = 0; animate(); }
 
 const targetHeading = () =>
   lastFix && lastFix.heading !== null && lastFix.speed > 1.5 ? lastFix.heading : (prefs.compass ? compass : null) ?? lastFix?.heading ?? null;
@@ -76,25 +91,49 @@ function render() {
   map.triggerRepaint();
 }
 
+const turn = (from: number, to: number) => ((to - from + 540) % 360) - 180;
+
+/** Avance la position le long du tracé à la vitesse mesurée, sans reculer ni couper les virages. */
+function rail(dt: number) {
+  if (!path || !lastFix) return false;
+  if (fixOnPath?.fix !== lastFix)
+    fixOnPath = { fix: lastFix, ...path.project([lastFix.lon, lastFix.lat], railS ?? undefined) };
+  if (fixOnPath.off > Math.max(25, Math.min(40, lastFix.accuracy))) { railS = null; return false; }
+  const age = Math.max(0, (Date.now() - lastFix.time) / 1000);
+  const speed = lastFix.speed > 0.5 ? lastFix.speed : 0;
+  const target = fixOnPath.s + (prefs.prediction ? speed * Math.min(2, age) : 0);
+  if (railS === null || Math.abs(target - railS) > 80 || !prefs.smoothing) railS = target;
+  else railS += Math.max(0, (age < 2 ? speed : 0) + (target - railS)) * (dt / 1000);
+  shown = path.point(railS);
+  const heading = path.heading(railS);
+  shownHeading = (shownHeading + turn(shownHeading, heading) * (1 - Math.exp(-dt / 180)) + 360) % 360;
+  return Math.abs(target - railS) > 0.3 || Math.abs(turn(shownHeading, heading)) > 0.5;
+}
+
 let previous = 0;
 function step(now: number) {
   frame = 0;
   const raw = prefs.prediction && lastFix ? filter.predict(Date.now()) : lastFix ? [lastFix.lon, lastFix.lat] as LngLat : null;
   if (!raw) return;
-  const goal = snap ? snap(raw) : raw;
   const dt = Math.min(100, now - (previous || now - 16));
   previous = now;
-  const k = prefs.smoothing && shown && distance(shown, goal) < 500 ? 1 - Math.exp(-dt / 220) : 1;
-  shown = shown ? [shown[0] + (goal[0] - shown[0]) * k, shown[1] + (goal[1] - shown[1]) * k] : goal;
-  const heading = targetHeading();
-  if (heading !== null) shownHeading = (shownHeading + (((heading - shownHeading + 540) % 360) - 180) * Math.max(k, 0.15) + 360) % 360;
+  let pending = rail(dt);
+  if (railS === null) {
+    const k = prefs.smoothing && shown && distance(shown, raw) < 500 ? 1 - Math.exp(-dt / 220) : 1;
+    shown = shown ? [shown[0] + (raw[0] - shown[0]) * k, shown[1] + (raw[1] - shown[1]) * k] : raw;
+    const heading = targetHeading();
+    if (heading !== null) shownHeading = (shownHeading + turn(shownHeading, heading) * Math.max(k, 0.15) + 360) % 360;
+    pending = distance(shown, raw) > 0.3 || (heading !== null && Math.abs(turn(shownHeading, heading)) > 1);
+  }
   render();
-  if (mode !== 'off' && !map.isZooming() && !map.isMoving()) {
-    map.jumpTo({ center: shown, ...(mode === 'compass' ? { bearing: shownHeading } : {}) }, { follow: true });
+  if (mode !== 'off' && !touching && !map.isZooming() && !map.isMoving()) {
+    let zoom: number | undefined;
+    const gap = wantedZoom === null || Date.now() < holdZoomUntil ? 0 : wantedZoom - map.getZoom();
+    if (Math.abs(gap) > 0.01) { zoom = map.getZoom() + gap * (prefs.animations ? 1 - Math.exp(-dt / 900) : 1); pending = true; }
+    map.jumpTo({ center: shown!, ...(mode === 'compass' ? { bearing: shownHeading } : {}), ...(zoom === undefined ? {} : { zoom }) }, { follow: true });
   }
   const moving = lastFix!.speed > 1.5 && Date.now() - lastFix!.time < 2500;
-  const turning = heading !== null && Math.abs(((heading - shownHeading + 540) % 360) - 180) > 1;
-  if (moving || turning || distance(shown, goal) > 0.3) animate();
+  if (moving || pending) animate();
 }
 function animate() {
   if (!frame) frame = requestAnimationFrame(step);
@@ -202,6 +241,10 @@ export function initLocation() {
   map.on('zoom', drawAccuracy);
   const stop = (e: { originalEvent?: unknown }) => { if (e.originalEvent) setMode('off'); };
   map.on('dragstart', stop);
+  map.on('zoomstart', (e) => { if ((e as { originalEvent?: unknown }).originalEvent) holdZoomUntil = Date.now() + 15_000; });
+  // Doigt posé : la caméra ne bouge plus toute seule, sinon elle annulerait le geste.
+  const touch = (e: TouchEvent) => { touching = e.touches.length > 0; };
+  for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) map.getContainer().addEventListener(type, touch, { passive: true });
   map.on('rotatestart', stop);
   onPrefs(() => { render(); animate(); });
   // Dernière position connue : affichée en gris tout de suite, avant le premier signal.

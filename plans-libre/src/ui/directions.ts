@@ -2,7 +2,7 @@
 import { Marker, LngLatBounds, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
 import { $, h, settings, toast } from '../dom';
 import { map, onStyle, set3d, is3d } from '../map';
-import { follow, followMode, keepAwake, lastFix, onFix, onModeChange, setDriving, startWatching, type Fix } from '../location';
+import { follow, followMode, keepAwake, lastFix, onFix, onModeChange, setCameraZoom, setDriving, resumeCameraZoom, startWatching, type Fix } from '../location';
 import { fetchRoutes, formatDistance, formatDuration, MODES, type Mode, type Route } from '../routing';
 import { computeOfflineRoute } from '../offline-route';
 import { createTracker } from '../guidance';
@@ -17,8 +17,8 @@ import { shareText } from './safety';
 import { findStops, refineStops, STOP_KINDS, type Stop } from '../daily/stops';
 import { fetchPlaceInfo } from '../place-info';
 import { CATEGORIES } from '../categories';
-import nearestPointOnLine from '@turf/nearest-point-on-line';
-import { lineString, point } from '@turf/helpers';
+import { createPath, fork, navZoom, type Path } from '../path';
+import { createLimits, type Limit } from '../speed-limit';
 import type { Place } from '../place';
 import { button, iconButton, toggle, dialog, row } from './kit';
 import { openSheet, closeSheet, sheetPadding } from './sheet';
@@ -52,7 +52,36 @@ function draw() {
     paint: { 'line-color': ['case', ['get', 'main'], '#2f86ff', '#b6c0d0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 18, 14] } }, before);
 }
 
+/** Étiquettes « +3 min » posées sur les autres itinéraires, là où ils s'écartent. */
+let labels: Marker[] = [];
+function drawLabels(pick: (index: number) => void) {
+  labels.forEach((m) => m.remove());
+  labels = [];
+  const main = route();
+  if (!main || routes.length < 2) return;
+  const path = createPath(main.coords);
+  routes.forEach((r, i) => {
+    if (i === chosen) return;
+    const other = createPath(r.coords);
+    const split = fork(path, other);
+    if (!split) return;
+    const minutes = Math.round((r.seconds - main.seconds) / 60);
+    const el = h('button', { type: 'button', className: 'alt-label', textContent: minutes ? `${minutes > 0 ? '+' : '−'}${Math.abs(minutes)} min` : 'même durée',
+      onclick: (e: Event) => { e.stopPropagation(); pick(i); } });
+    labels.push(new Marker({ element: el }).setLngLat(other.point(Math.min(other.total, split.other + Math.min(600, other.total / 8)))).addTo(map));
+  });
+}
+
+/** Itinéraire touché sur la carte, s'il y en a un autre que celui choisi. */
+function alternativeAt(e: MapMouseEvent): number | undefined {
+  const hits = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: map.getLayer('route') ? ['route'] : [] });
+  // Là où les tracés se superposent, l'autre itinéraire gagne : on veut pouvoir le choisir.
+  return hits.map((f) => f.properties.index as number).find((i) => i !== chosen);
+}
+
 function clearRoutes() {
+  labels.forEach((m) => m.remove());
+  labels = [];
   routes = [];
   chosen = 0;
   if (map.getSource('route')) draw();
@@ -185,7 +214,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
     title: which === 'from' ? 'Point de départ' : 'Destination',
     pick: (p) => {
       if (which === 'from') from = p; else to = p;
-      routes = [];
+      clearRoutes();
       back();
     },
   });
@@ -202,9 +231,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
     controller?.abort();
     controller = new AbortController();
     const { signal } = controller;
-    routes = [];
-    chosen = 0;
-    draw();
+    clearRoutes();
     stopMarker?.remove();
     stopMarker = stop ? new Marker({ color: '#f9ab00' }).setLngLat([stop.lon, stop.lat]).addTo(map) : null;
     const a = resolve(from), b = resolve(to);
@@ -232,6 +259,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
       routes = result;
       loading = false;
       draw();
+      drawLabels(choosePreview);
       render();
       fitRoute();
       if (pendingStart && from === 'me') { pendingStart = false; start(); }
@@ -245,10 +273,10 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
 
   const start = () => { if (route() && to !== 'me') startGuidance(to, mode, stop); };
 
+  const choosePreview = (index: number) => { chosen = index; haptic('tap'); draw(); drawLabels(choosePreview); render(); };
   const pickAlternative = (e: MapMouseEvent) => {
-    const hit = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: map.getLayer('route') ? ['route'] : [] })[0];
-    const index = hit?.properties.index as number | undefined;
-    if (index !== undefined && index !== chosen) { chosen = index; haptic('tap'); draw(); render(); }
+    const index = alternativeAt(e);
+    if (index !== undefined) choosePreview(index);
   };
   const gotFix = () => { if (current() === 'directions' && !route() && !loading && (from === 'me' || to === 'me')) void compute(); };
 
@@ -258,7 +286,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
       active = gotFix;
       map.on('click', pickAlternative);
       if (to !== 'me') marker = new Marker({ color: '#ea4335' }).setLngLat([to.lon, to.lat]).addTo(map);
-      if (route()) { draw(); render(); fitRoute(); } else void compute();
+      if (route()) { draw(); drawLabels(choosePreview); render(); fitRoute(); } else void compute();
     },
     hide: () => {
       active = null;
@@ -277,8 +305,75 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
 // ---------- Guidage ----------
 
 let active: (() => void) | null = null;
-interface Session { destination: Place; mode: Mode; track: ReturnType<typeof createTracker>; offCount: number; rerouting: boolean; lastReroute: number; was3d: boolean; spoken: string; arrived: boolean; stop: Place | null }
+interface Session {
+  destination: Place; mode: Mode; track: ReturnType<typeof createTracker>; path: Path; limits: ReturnType<typeof createLimits> | null; limit: Limit;
+  forks: Map<Route, number>; offCount: number; rerouting: boolean; lastReroute: number; was3d: boolean; spoken: string; arrived: boolean; stop: Place | null;
+  progress?: ReturnType<ReturnType<typeof createTracker>>;
+}
 let session: Session | null = null;
+
+/** Met le guidage sur l'itinéraire choisi (au départ, après un recalcul ou un changement). */
+function follows(s: Session) {
+  const r = route()!;
+  s.path = createPath(r.coords);
+  s.track = createTracker(r);
+  s.offCount = 0;
+  s.spoken = '';
+  s.limits?.stop();
+  s.limit = null;
+  s.limits = s.mode === 'auto' && prefs.speedLimit ? createLimits(s.path, () => { if (session === s && lastFix) update(lastFix); }) : null;
+  s.forks = new Map(routes.flatMap((other) => {
+    const split = other === r ? null : fork(s.path, createPath(other.coords));
+    return split ? [[other, split.main] as const] : [];
+  }));
+  setDriving(s.mode === 'auto', s.path);
+  draw();
+  drawLabels(switchRoute);
+}
+
+function switchRoute(index: number) {
+  const s = session;
+  if (!s || index === chosen || !routes[index]) return;
+  chosen = index;
+  haptic('success');
+  follows(s);
+  renderGuide();
+  toast('Itinéraire changé.');
+  if (lastFix) update(lastFix);
+}
+const pickDuringTrip = (e: MapMouseEvent) => { const i = alternativeAt(e); if (i !== undefined) switchRoute(i); };
+
+/** Un itinéraire dont l'embranchement est dépassé n'est plus proposé. */
+function dropPassed(s: Session, along: number) {
+  const main = route()!;
+  const kept = routes.filter((r) => r === main || (s.forks.get(r) ?? -1) + 60 > along);
+  if (kept.length === routes.length) return;
+  routes = kept;
+  chosen = kept.indexOf(main);
+  draw();
+  drawLabels(switchRoute);
+}
+
+/** Toute la suite du trajet, vue de dessus. « Recentrer » ramène à la navigation. */
+function overview() {
+  const s = session;
+  const r = route();
+  if (!s || !r) return;
+  follow('off');
+  const bounds = new LngLatBounds();
+  const from = s.progress ? s.path.total - s.progress.remaining : 0;
+  r.coords.forEach((c, i) => { if (s.path.at[i]! >= from) bounds.extend(c); });
+  if (lastFix) bounds.extend([lastFix.lon, lastFix.lat]);
+  map.fitBounds(bounds, { padding: { top: 140, bottom: 140, left: 40, right: 40 }, bearing: 0, pitch: 0, maxZoom: 16, duration: prefs.animations ? 700 : 0 });
+}
+
+function limitSign(s: Session) {
+  if (s.mode !== 'auto' || !prefs.speedLimit) return null;
+  const value = typeof s.limit === 'number' ? Math.round(prefs.units === 'mi' ? s.limit / 1.609344 : s.limit) : null;
+  const label = value !== null ? `Limitation : ${value}` : s.limit === 'libre' ? 'Sans limitation' : 'Limitation inconnue';
+  return h('div', { className: `limit${value === null ? ' unknown' : ''}`, role: 'img', 'aria-label': label, title: label },
+    value !== null ? String(value) : s.limit === 'libre' ? '∅' : '?');
+}
 
 function speak(text: string) {
   $('guide-live').textContent = text;
@@ -289,34 +384,29 @@ function speak(text: string) {
   speechSynthesis.speak(u);
 }
 
-/** Pendant le guidage, le véhicule est recalé sur le tracé s'il en est proche. */
-const snapper = (coords: LngLat[]) => {
-  const line = lineString(coords);
-  return (p: LngLat): LngLat => {
-    const s = nearestPointOnLine(line, point(p), { units: 'meters' });
-    return s.properties.pointDistance < 25 ? (s.geometry.coordinates as LngLat) : p;
-  };
-};
-
 function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
-  const r = route()!;
-  const kept = [r];
+  const kept = routes.slice(), index = chosen;
   push({
     name: 'guidance',
     show: () => {
       if (session) return;
       routes = kept;
-      chosen = 0;
-      draw();
+      chosen = index;
       closeSheet();
-      session = { destination, mode, track: createTracker(r), offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false, stop };
-      setDriving(mode === 'auto', snapper(r.coords));
+      const r = route()!;
+      session = { destination, mode, track: createTracker(r), path: createPath(r.coords), limits: null, limit: null, forks: new Map(),
+        offCount: 0, rerouting: false, lastReroute: 0, was3d: is3d, spoken: '', arrived: false, stop };
+      follows(session);
+      map.on('click', pickDuringTrip);
+      // La mention des sources se replie (bouton « i ») pour ne pas passer sous les compteurs.
+      document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       if (prefs.navPitch && !is3d) set3d(true, false);
       $('guide').hidden = false;
       $('guide-bottom').hidden = false;
       renderGuide();
       haptic('success');
       if (prefs.autoZoom) map.jumpTo({ zoom: mode === 'auto' ? 17.2 : 18, pitch: prefs.navPitch ? 55 : 0 });
+      resumeCameraZoom();
       follow('compass');
       void keepAwake('guidage', prefs.keepAwake);
       if (lastFix) update(lastFix); else startWatching();
@@ -324,11 +414,14 @@ function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
     hide: () => {
       if (!session) return;
       const { was3d } = session;
+      session.limits?.stop();
       session = null;
+      map.off('click', pickDuringTrip);
       clearRoutes(); // sinon le tracé reste affiché après « Quitter »
       $('guide').hidden = true;
       $('guide-bottom').hidden = true;
       $('recenter').hidden = true;
+      setCameraZoom(null);
       setDriving(false);
       follow('off');
       void keepAwake('guidage', false);
@@ -342,6 +435,7 @@ function startGuidance(destination: Place, mode: Mode, stop: Place | null) {
 function renderGuide(progress?: ReturnType<ReturnType<typeof createTracker>>) {
   const s = session;
   if (!s) return;
+  s.progress = progress ?? s.progress;
   const off = s.offCount > 0;
   const instruction = !progress ? 'Démarrage du guidage' : off ? 'Vous semblez hors de l’itinéraire.' : s.arrived ? `Arrivé à ${s.destination.name}` : progress.instruction;
   const guide = $('guide');
@@ -355,11 +449,15 @@ function renderGuide(progress?: ReturnType<ReturnType<typeof createTracker>>) {
   const meters = progress?.remaining ?? route()?.meters ?? 0;
   const speed = lastFix ? Math.round(lastFix.speed * (prefs.units === 'mi' ? 2.23694 : 3.6)) : 0;
   $('guide-bottom').replaceChildren(
-    s.mode === 'auto' ? h('div', { className: 'speed' }, h('b', { textContent: String(speed) }), h('span', { textContent: prefs.units === 'mi' ? 'mph' : 'km/h' })) : h('span', {}),
+    s.mode === 'auto' ? h('div', { className: 'speeds' },
+      h('div', { className: `speed${typeof s.limit === 'number' && speed > (prefs.units === 'mi' ? s.limit / 1.609344 : s.limit) + 3 ? ' over' : ''}` },
+        h('b', { textContent: String(speed) }), h('span', { textContent: prefs.units === 'mi' ? 'mph' : 'km/h' })),
+      limitSign(s)) : h('span', {}),
     h('div', { className: 'eta' },
       h('b', { textContent: s.arrived ? 'Arrivé' : formatDuration(seconds) }),
       h('span', { className: 'muted', textContent: s.arrived ? s.destination.name : `${formatDistance(meters, prefs.units)} · ${arrival(seconds)}` })),
     iconButton(prefs.voice ? 'volume' : 'mute', prefs.voice ? 'Couper la voix' : 'Activer la voix', () => { setPref('voice', !prefs.voice); if (!prefs.voice) speechSynthesis?.cancel(); renderGuide(progress); }, 'round'),
+    iconButton('route', 'Voir tout le trajet', overview, 'round'),
     button('Quitter', () => reset(), { kind: 'danger', icon: 'close' }));
 }
 
@@ -369,6 +467,10 @@ function update(fix: Fix) {
   // Une fois l'arrêt atteint, un recalcul ne doit plus y repasser.
   if (s.stop && distance([fix.lon, fix.lat], [s.stop.lon, s.stop.lat]) < 60) s.stop = null;
   const p = s.track([fix.lon, fix.lat]);
+  const along = s.path.total - p.remaining;
+  s.limit = s.limits?.at(along) ?? null;
+  if (p.offRoute < 30) dropPassed(s, along);
+  if (prefs.autoZoom) setCameraZoom(navZoom(s.mode, fix.speed, p.toManeuver));
   if (p.arrived) {
     s.arrived = true;
     s.offCount = 0;
@@ -399,14 +501,12 @@ async function reroute(fix: Fix) {
   s.lastReroute = Date.now();
   try {
     const next = navigator.onLine
-      ? (await fetchRoutes(fix, s.destination, s.mode, { ...options(), ...(s.stop ? { via: [s.stop] } : {}) }))[0]!
-      : await computeOfflineRoute(fix, s.destination, s.mode);
+      ? await fetchRoutes(fix, s.destination, s.mode, { ...options(), ...(s.stop ? { via: [s.stop] } : { alternates: 2 }) })
+      : [await computeOfflineRoute(fix, s.destination, s.mode)];
     if (session !== s) return;
-    routes.splice(0, routes.length, next);
-    s.track = createTracker(next);
-    s.offCount = 0;
-    setDriving(s.mode === 'auto', snapper(next.coords));
-    draw();
+    routes = next;
+    chosen = 0;
+    follows(s);
     toast('Itinéraire recalculé.');
   } catch (e) { toast((e as Error).message); }
   finally { s.rerouting = false; }
@@ -417,7 +517,8 @@ export function initDirections() {
   onFix((fix) => { active?.(); update(fix); });
   onModeChange(() => { $('recenter').hidden = !session || followMode() !== 'off'; });
   $('recenter').onclick = () => {
-    if (prefs.autoZoom && session) map.jumpTo({ zoom: session.mode === 'auto' ? 17.2 : 18, pitch: prefs.navPitch ? 55 : 0 });
+    if (session) map.jumpTo({ pitch: prefs.navPitch ? 55 : 0, ...(prefs.autoZoom ? { zoom: navZoom(session.mode, lastFix?.speed ?? 0, session.progress?.toManeuver ?? 500) } : {}) });
+    resumeCameraZoom();
     follow('compass');
   };
 }

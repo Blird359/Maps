@@ -1,6 +1,6 @@
 /** Choix du fond de carte : trois préréglages, ou « Manuel » pour tout régler. */
-import { h, toast } from '../dom';
-import { is3d, satelliteAvailable, set3d } from '../map';
+import { h } from '../dom';
+import { is3d, set3d } from '../map';
 import { prefs, setPref, type Prefs } from '../prefs';
 import { dialog, segmented } from './kit';
 import { shadowsOn, toggleShadows } from './shadows';
@@ -17,7 +17,6 @@ export const PRESETS: Record<Preset, { label: string; set: Pick<Prefs, 'satellit
 export const presetOf = (p: Pick<Prefs, 'satellite' | 'transit' | 'hillshade'>): Preset | 'manuel' =>
   (Object.keys(PRESETS) as Preset[]).find((id) => Object.entries(PRESETS[id].set).every(([k, v]) => p[k as keyof typeof p] === v)) ?? 'manuel';
 
-const warnSatellite = () => { if (!satelliteAvailable()) toast('Photos aériennes disponibles en France et en Espagne.'); };
 
 export function showLayers() {
   let manual = presetOf(prefs) === 'manuel';
@@ -32,7 +31,7 @@ export function showLayers() {
       onclick: () => { haptic('tap'); change(!on); render(); } });
 
   const pref = (label: string, key: 'satellite' | 'transit' | 'hillshade' | 'buildings3d' | 'globe') =>
-    tile(label, prefs[key], (v) => { setPref(key, v); if (key === 'satellite' && v) warnSatellite(); });
+    tile(label, prefs[key], (v) => setPref(key, v));
 
   const render = () => {
     const active = manual ? 'manuel' : presetOf(prefs);
@@ -41,9 +40,9 @@ export function showLayers() {
         ...(Object.keys(PRESETS) as Preset[]).map((id) => card(id, PRESETS[id].label, active === id, () => {
           manual = false;
           for (const [k, v] of Object.entries(PRESETS[id].set)) setPref(k as keyof Prefs, v);
-          if (id === 'satellite') warnSatellite();
         })),
         card('manuel', 'Manuel', active === 'manuel', () => { manual = true; })),
+      ...(active === 'satellite' ? [h('p', { className: 'muted pad', textContent: 'Monde entier en vue large. Photos détaillées en France, en Espagne, en Suisse et aux États-Unis ; ailleurs, la carte reprend quand on s’approche.' })] : []),
       ...(active === 'transports' ? [h('p', { className: 'muted pad', textContent: 'Trains, métro, tramway et arrêts. Le tracé des lignes de bus n’est pas dans le fond de carte.' })] : []),
       ...(manual || active === 'manuel' ? [
         h('div', { className: 'chips tiles' },

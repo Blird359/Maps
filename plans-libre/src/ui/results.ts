@@ -15,8 +15,7 @@ import { current, back, push } from './nav-stack';
 import { showPlace } from './place';
 import { catBadge } from './search';
 import { haptic } from './haptics';
-import { CRITERIA, rank } from '../filters/criteria';
-import { evaluate } from '../filters/answers';
+import { CRITERIA, evaluate, rank } from '../filters/criteria';
 
 export function showResults(cat: Category) {
   let places: Place[] = [];
@@ -30,7 +29,7 @@ export function showResults(cat: Category) {
 
   const origin = (): LngLat => (lastFix && map.getBounds().contains([lastFix.lon, lastFix.lat]) ? [lastFix.lon, lastFix.lat] : map.getCenter().toArray());
   const visible = () => (openOnly ? places.filter((p) => openState(p.tags?.opening_hours)?.open) : places);
-  const sorted = () => rank(visible(), (p) => CRITERIA.filter((c) => wanted.has(c.id)).map((c) => evaluate(p, c).state.state));
+  const sorted = () => rank(visible(), (p) => CRITERIA.filter((c) => wanted.has(c.id)).map((c) => evaluate(p, c).state));
 
   const render = (fit: boolean) => {
     markers.forEach((m) => m.remove());
@@ -47,7 +46,7 @@ export function showResults(cat: Category) {
     openSheet([
       h('div', { className: 'chips scroll-x' }, filter, ...CRITERIA.map((c) => h('button', { type: 'button', className: 'chip', textContent: c.label, 'aria-pressed': String(wanted.has(c.id)),
         onclick: () => { if (!wanted.delete(c.id)) wanted.add(c.id); haptic('tap'); render(false); } }))),
-      wanted.size ? h('p', { className: 'muted pad', role: 'status', textContent: `${groups.yes.length} Oui · ${groups.unknown.length} à vérifier (en gris)${groups.no.length ? ` · ${groups.no.length} Non masqué(s)` : ''}. Source : OpenStreetMap et vos réponses.` }) : null,
+      wanted.size ? h('p', { className: 'muted pad', role: 'status', textContent: `${groups.yes.length} Oui · ${groups.unknown.length} à vérifier (en gris)${groups.no.length ? ` · ${groups.no.length} Non masqué(s)` : ''}. Source : OpenStreetMap.` }) : null,
       list.length ? null : h('p', { className: 'muted pad', role: 'status', textContent: message || 'Aucun lieu ne correspond ici. Déplacez la carte puis relancez.' }),
       ...list.map((p) => {
         const state = openState(p.tags?.opening_hours);

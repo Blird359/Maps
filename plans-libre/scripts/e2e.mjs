@@ -122,6 +122,57 @@ await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url })
   assert.equal(await page.isVisible('#guide'), false);
 });
 
+await run('trajets : autres itinéraires, vue d’ensemble, limitation, retour à la carte', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  assert.equal(await page.evaluate(() => location.hash), '', 'la position n’est plus suivie dans l’adresse');
+  await page.click('#btn-directions');
+  await page.fill('#search', 'plaza');
+  await page.getByRole('button', { name: /Plaza de España/ }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
+  await settle(page, 1200);
+  // Quitter le panneau laisse la carte là où il l'a mise.
+  const onRoute = await page.evaluate(() => window.__map.getCenter().toArray());
+  await page.goBack();
+  await settle(page, 800);
+  const after = await page.evaluate(() => window.__map.getCenter().toArray());
+  assert.ok(Math.abs(after[0] - onRoute[0]) < 1e-4 && Math.abs(after[1] - onRoute[1]) < 1e-4, 'la carte ne revient pas en arrière');
+  await page.goto(url);
+  await settle(page, 2000);
+  await page.click('#btn-directions');
+  await page.fill('#search', 'plaza');
+  await page.getByRole('button', { name: /Plaza de España/ }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).click({ timeout: 10_000 });
+  await context.setGeolocation({ latitude: 28.46235, longitude: -16.2530, accuracy: 6 });
+  await page.locator('.limit', { hasText: '50' }).waitFor({ timeout: 10_000 });
+  await page.locator('.alt-label', { hasText: '+3 min' }).waitFor();
+  await settle(page, 2500);
+  await shot(page, '40-trajet');
+  await page.getByRole('button', { name: 'Voir tout le trajet' }).click();
+  await settle(page, 1500);
+  assert.ok(await page.evaluate(() => window.__map.getPitch() < 1 && Math.abs(window.__map.getBearing()) < 1));
+  await shot(page, '41-ensemble');
+  await page.locator('.alt-label').click();
+  await page.getByText('Itinéraire changé.').waitFor();
+  assert.match(await page.locator('#guide').innerText(), /Tournez à gauche|Roulez/);
+  await page.locator('#recenter').click();
+  await settle(page, 1500);
+  assert.ok(await page.evaluate(() => window.__map.getPitch() > 45 && window.__map.getZoom() > 16));
+  await shot(page, '42-autre');
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await settle(page, 800);
+  assert.equal(await page.locator('.alt-label').count(), 0);
+  // Satellite au-dessus du Sahara : la mosaïque mondiale, qui laisse la carte de près.
+  await page.click('#btn-layers');
+  await page.locator('.preset', { hasText: 'Satellite' }).click();
+  await page.locator('.dialog-head button').first().click();
+  await page.evaluate(() => window.__map.jumpTo({ center: [5, 23], zoom: 9 }));
+  await settle(page, 1500);
+  assert.ok(requests.some((u) => u.includes('s2cloudless-2024')), 'images mondiales demandées');
+  assert.ok(await page.evaluate(() => !window.__map.getStyle().layers.some((l) => /^(ign-photo|pnoa|usgs|swissimage)/.test(l.id))));
+});
+
 await run('zone dessinée hors ligne', {}, async ({ page, url }) => {
   await page.goto(url + '#14/28.4636/-16.2518');
   await settle(page, 2000);
@@ -181,12 +232,16 @@ await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, cont
   await page.locator('#categories').getByRole('button', { name: 'Randonnée' }).click();
   await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
+  await page.getByRole('button', { name: /Sendero de Anaga/ }).waitFor();
+  await settle(page);
+  assert.ok(await page.evaluate(() => !!window.__map.getLayer('trails')), 'sentiers trouvés dessinés');
+  await shot(page, '19-sentiers');
   await page.getByRole('button', { name: /Sendero de Anaga/ }).click();
   await page.getByText(/Altitude :/).waitFor({ timeout: 15_000 });
   assert.match(await page.locator('#sheet').innerText(), /T2[^]*Coucher du soleil/);
   await settle(page);
   await shot(page, '20-sentier');
-  assert.ok(await page.evaluate(() => ['trail', 'slopes', 'contours', 'waymarked'].every((l) => window.__map.getLayer(l))), 'couches de rando');
+  assert.ok(await page.evaluate(() => ['trail', 'slopes'].every((l) => window.__map.getLayer(l))), 'couches de rando');
   await page.getByRole('button', { name: 'Suivre' }).click();
   await page.getByText(/restants/).first().waitFor();
   await settle(page);
@@ -214,17 +269,17 @@ await run('filtres précis et réponse sur place', {}, async ({ page, url }) => 
   await settle(page, 2000);
   await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
   await page.locator('.result').first().waitFor();
-  await page.getByRole('button', { name: 'Terrasse' }).click();
+  await page.getByRole('button', { name: 'Chiens' }).click();
   assert.match(await page.locator('#sheet').innerText(), /0 Oui · 4 à vérifier/);
   await page.locator('.result', { hasText: 'La Cazuela' }).click();
-  const terrace = page.getByRole('group', { name: 'Il y a une terrasse ?' });
-  await terrace.getByRole('button', { name: 'Oui' }).dispatchEvent('click');
-  assert.match(await page.locator('.criteria').innerText(), /Votre réponse : Oui/);
+  await page.locator('.criteria').waitFor();
+  assert.match(await page.locator('.criteria').innerText(), /Chiens[^]*Aucune information/);
+  assert.doesNotMatch(await page.locator('#sheet').innerText(), /terrasse/i);
   await page.locator('#sheet .handle').click();
   await settle(page);
   await shot(page, '25-criteres');
   await page.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByText(/1 Oui · 3 à vérifier/).waitFor();
+  await page.getByText(/0 Oui · 4 à vérifier/).waitFor();
   await settle(page);
   await shot(page, '26-filtre');
 });
@@ -333,6 +388,7 @@ await run('fonds de carte, globe et gestes', {}, async ({ page, context, url }) 
   await page.locator('.preset', { hasText: 'Transports' }).click();
   await settle(page);
   assert.ok(await has('transit-rail'));
+  await shot(page, '34-transports');
   await page.locator('.preset', { hasText: 'Satellite' }).click();
   await settle(page);
   assert.equal(await has('transit-rail'), false);

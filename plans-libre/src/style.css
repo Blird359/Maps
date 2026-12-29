@@ -216,7 +216,14 @@ input.switch:not([switch]), input.switch { flex: none; width: 46px; height: 28px
 .speed span { font-size: .6rem; color: var(--muted); }
 .eta { flex: 1; min-width: 0; display: grid; text-align: center; }
 .eta b { font-size: 1.45rem; color: var(--ok); }
-#recenter { position: fixed; z-index: 5; left: 12px; bottom: calc(var(--safe-b) + 108px); box-shadow: var(--shadow); }
+#guide-bottom .speeds { position: absolute; left: 12px; bottom: calc(100% + 10px); display: flex; gap: 8px; align-items: center; }
+#guide-bottom .speeds .speed { background: var(--bg); box-shadow: var(--shadow); }
+.speed.over b { color: #d93025; }
+.speed.over { border-color: #d93025; }
+.limit { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 6px solid #d93025; background: #fff; color: #111; font-weight: 800; font-size: 1.15rem; box-shadow: var(--shadow); }
+.limit.unknown { border-color: #9aa0a6; color: #5f6368; }
+.alt-label { padding: 6px 10px; border: 0; border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; font-weight: 700; box-shadow: var(--shadow); cursor: pointer; }
+#recenter { position: fixed; z-index: 5; right: 12px; bottom: calc(var(--safe-b) + 108px); box-shadow: var(--shadow); }
 
 /* Tracé d'une zone */
 #draw { position: fixed; inset: 0; z-index: 7; }
@@ -275,7 +282,7 @@ input.switch:not([switch]), input.switch { flex: none; width: 46px; height: 28px
   #route-top { left: 16px; right: auto; top: 12px; width: 390px; border-radius: 18px; }
   #guide { left: 16px; right: auto; width: 390px; }
   #guide-bottom { left: 16px; right: auto; width: 390px; bottom: 12px; border-radius: 20px; }
-  #recenter { left: 420px; bottom: 20px; }
+  #recenter { left: 420px; right: auto; bottom: 20px; }
   #side { top: calc(var(--safe-t) + 76px); }
   #fabs, body #fabs { bottom: 24px !important; }
   .page { right: auto; width: 420px; box-shadow: var(--shadow); }

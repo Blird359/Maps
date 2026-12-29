@@ -51,6 +51,8 @@ registerRoute(/^https:\/\/tiles\.mapterhorn\.com\//, async (args) => {
     throw e;
   }
 });
-registerRoute(/^https:\/\/tile\.waymarkedtrails\.org\//, bounded('waymarked', 300));
 registerRoute(/^https:\/\/data\.geopf\.fr\/wmts/, bounded('ign-fr', 600));
 registerRoute(/^https:\/\/www\.ign\.es\/wmts/, bounded('ign-es', 600));
+registerRoute(/^https:\/\/tiles\.maps\.eox\.at\//, bounded('satellite', 400));
+registerRoute(/^https:\/\/wmts\.geo\.admin\.ch\//, bounded('swissimage', 400));
+registerRoute(/^https:\/\/basemap\.nationalmap\.gov\//, bounded('usgs', 400));

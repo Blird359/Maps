@@ -32,6 +32,10 @@ function ensureImages() {
     const img = draw(cat.color, cat.glyph);
     if (img && !map.hasImage(`cat-${cat.id}`)) map.addImage(`cat-${cat.id}`, img, { pixelRatio: 2 });
   }
+  for (const [id, color] of [['stop-rail', '#1565c0'], ['stop-ferry', '#0277bd']] as const) {
+    const img = draw(color, 'dot', 34);
+    if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 });
+  }
   const other = draw('#78849a', 'dot', 40);
   if (other && !map.hasImage('cat-other')) map.addImage('cat-other', other, { pixelRatio: 2 });
 }
@@ -90,12 +94,16 @@ export function initPoiLayer() {
         match.push(['any', ['==', ['get', 'subclass'], value], ['==', ['get', 'class'], value]], `cat-${cat.id}`);
       }
     }
+    // Les lieux sans catégorie (points gris) n'apparaissent que de très près, et jamais les arrêts de bus.
+    const other = [...match, ''];
     match.push('cat-other');
+    const known = ['!=', other, ''];
+    const name = ['coalesce', ['get', 'name:latin'], ['get', 'name']];
     map.addLayer({
       id: 'poi', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 14,
       layout: {
-        'icon-image': match as never, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
-        'text-field': ['step', ['zoom'], '', 15.5, ['coalesce', ['get', 'name:latin'], ['get', 'name']]],
+        'icon-image': ['step', ['zoom'], other, 17, match] as never, 'icon-padding': 8, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
+        'text-field': ['step', ['zoom'], '', 15.5, ['case', known, name, ''], 17, name] as never,
         'text-font': ['Noto Sans Bold'], 'text-size': 11 * (prefs.labelScale === 'grand' ? 1.3 : prefs.labelScale === 'petit' ? 0.85 : 1),
         'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true, 'text-max-width': 8,
       },

@@ -14,7 +14,8 @@ import { folders } from '../places';
 import { button, iconButton, row, toggle } from './kit';
 import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
-import { drawTrail, fitTrail } from './trail-map';
+import { drawTrail, drawTrails, fitTrail, trailAt } from './trail-map';
+import type { MapMouseEvent } from 'maplibre-gl';
 import { profileChart } from './profile';
 import { clock, followTrail } from './follow';
 import { showSafety } from './safety';
@@ -29,10 +30,17 @@ export function showHike() {
   let message = '';
   let controller: AbortController | null = null;
 
+  const draw = () => drawTrails(trails.map((t) => ({ lines: t.lines, ref: t.ref ?? '' })));
+  const open = (t: Trail) => showTrail(t.name, t.lines, t);
+  const pick = (e: MapMouseEvent) => {
+    const i = trailAt(e.point);
+    if (i !== undefined && trails[i]) open(trails[i]!);
+  };
+
   const here = (): LngLat => (lastFix ? [lastFix.lon, lastFix.lat] : map.getCenter().toArray());
 
   const render = () => {
-    const layer = (key: 'hikeTrails' | 'topo' | 'contours' | 'slopes', label: string, hint?: string) =>
+    const layer = (key: 'topo' | 'contourLines' | 'slopes', label: string, hint?: string) =>
       toggle(label, prefs[key], (v) => setPref(key, v), hint);
     const gpx = folders.filter((f) => f.features.some((x) => x.geometry.type.endsWith('LineString')));
     openSheet([
@@ -43,13 +51,12 @@ export function showHike() {
         button('Carnet', showTrips, { icon: 'history' })),
       message ? h('p', { className: 'muted pad', role: 'status', textContent: message }) : null,
       ...trails.map((t) => row('walk', t.name, [t.ref, formatDistance(t.lines.reduce((s, l) => s + lineLength(l), 0), prefs.units),
-        `à ${formatDistance(trailDistance(t, here()), prefs.units)}`].filter(Boolean).join(' · '), () => showTrail(t.name, t.lines, t))),
+        `à ${formatDistance(trailDistance(t, here()), prefs.units)}`].filter(Boolean).join(' · '), () => open(t))),
       h('h3', { textContent: 'Vos tracés' }),
       ...gpx.map((f) => row('bookmark', f.name, 'Fichier importé', () => showTrail(f.name, lines(f.features)))),
       row('upload', 'Importer un fichier GPX', null, showSaved),
       h('h3', { textContent: 'Carte de randonnée' }),
-      layer('hikeTrails', 'Sentiers balisés', prefs.waymarked ? 'Couche Waymarked Trails, en ligne seulement.' : 'Couche désactivée dans les réglages.'),
-      layer('contours', 'Courbes de niveau'),
+      layer('contourLines', 'Courbes de niveau'),
       layer('slopes', 'Pentes raides', 'Jaune 30°, orange 35°, rouge 40°, violet 45° et plus. Indicatif.'),
       layer('topo', 'Carte topographique IGN', 'Espagne : carte raster IGN. France : Plan IGN (le SCAN 25 n’est pas libre).'),
     ], { snap: 'half', peek: 120, header: head('Randonnée') });
@@ -72,16 +79,19 @@ export function showHike() {
       trails = saved;
       message = saved.length ? 'Hors connexion : sentiers enregistrés avec vos zones.' : (e as Error).message;
     }
-    if (current() === 'hike') render();
+    if (current() === 'hike') { render(); draw(); }
   };
 
   push({
     name: 'hike',
     show: () => {
-      if (!prefs.hikeTrails && !prefs.contours && !trails.length) { setPref('hikeTrails', true); setPref('contours', true); }
       render();
+      draw();
+      map.on('click', pick);
+      // Les sentiers s'affichent d'eux-mêmes, sauf vue trop large ou recherche coupée.
+      if (!trails.length && !message && prefs.trailSearch && map.getZoom() >= 11) void search();
     },
-    hide: () => controller?.abort(),
+    hide: () => { controller?.abort(); map.off('click', pick); drawTrails([]); },
   });
 }
 

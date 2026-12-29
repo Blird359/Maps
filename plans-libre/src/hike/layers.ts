@@ -1,4 +1,4 @@
-/** Couches de randonnée : fond topographique IGN, courbes de niveau, pentes, sentiers balisés. */
+/** Couches de randonnée : fond topographique IGN, courbes de niveau, pentes. */
 import * as maplibregl from 'maplibre-gl';
 import mlcontour from 'maplibre-contour';
 import { bounds, zoneAt, FRANCE, SPAIN } from '../coverage';
@@ -7,7 +7,6 @@ import { map, onStyle, styleReady } from '../map';
 import { onPrefs, prefs } from '../prefs';
 import { DEM_TILES, DEM_ZOOM, demUrl, decode, slopeImage } from './dem';
 
-export const WAYMARKED = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png';
 const MTN = 'https://www.ign.es/wmts/mapa-raster?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=MTN&STYLE=default' +
   '&TILEMATRIXSET=GoogleMapsCompatible&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 
@@ -61,7 +60,7 @@ export function applyHikeLayers() {
     map.addLayer({ id: 'slopes', type: 'raster', source: 'slopes', minzoom: 9 }, below('contours') ?? below('waterway'));
   } else if (!prefs.slopes) drop('slopes');
 
-  if (prefs.contours && !map.getLayer('contours') && contours) {
+  if (prefs.contourLines && !map.getLayer('contours') && contours) {
     map.addSource('contours', { type: 'vector', maxzoom: 15, tiles: [contours.contourProtocolUrl({
       thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 15: [10, 50] },
     })] });
@@ -70,21 +69,15 @@ export function applyHikeLayers() {
     map.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 13, filter: ['>', ['get', 'level'], 0],
       layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'], 'text-font': ['Noto Sans Regular'], 'text-size': 10 },
       paint: { 'text-color': '#7a5c32', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
-  } else if (!prefs.contours && map.getLayer('contours')) {
+  } else if (!prefs.contourLines && map.getLayer('contours')) {
     drop('contour-labels', '');
     drop('contours');
   }
-
-  if (prefs.waymarked && prefs.hikeTrails && !map.getLayer('waymarked')) {
-    map.addSource('waymarked', { type: 'raster', tiles: [WAYMARKED], tileSize: 256, minzoom: 9, maxzoom: 18,
-      attribution: 'Sentiers : <a href="https://hiking.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA)' });
-    map.addLayer({ id: 'waymarked', type: 'raster', source: 'waymarked', minzoom: 9 });
-  } else if (!(prefs.waymarked && prefs.hikeTrails)) drop('waymarked');
 }
 
 export function initHikeLayers() {
   registerProtocols();
   onStyle(applyHikeLayers);
-  onPrefs((key) => { if (['topo', 'slopes', 'contours', 'waymarked', 'hikeTrails'].includes(key)) applyHikeLayers(); });
+  onPrefs((key) => { if (['topo', 'slopes', 'contourLines'].includes(key)) applyHikeLayers(); });
   map.on('moveend', () => { if (styleReady()) syncTopo(); });
 }
