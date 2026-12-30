@@ -1,5 +1,6 @@
 /** Profil d'altitude en SVG. Les distances sont en mètres. */
 import { h } from '../dom';
+import { caption, note } from './kit';
 import type { Sample } from '../hike/stats';
 
 export function profilePath(samples: Sample[], width = 300, height = 90) {
@@ -13,11 +14,11 @@ export function profilePath(samples: Sample[], width = 300, height = 90) {
 
 export function profileChart(samples: Sample[]) {
   const p = profilePath(samples);
-  if (!p) return h('p', { className: 'muted pad', textContent: 'Profil d’altitude : inconnu (relief indisponible).' });
+  if (!p) return note('Profil d’altitude : inconnu (relief indisponible).');
   const box = h('figure', { className: 'profile' });
   // Seuls des nombres calculés sont insérés ici.
   box.innerHTML = `<svg viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Profil d’altitude, de ${p.min} à ${p.max} mètres">
     <path class="area" d="${p.d} L300,90 L0,90 Z"/><path class="line" d="${p.d}"/></svg>`;
-  box.append(h('figcaption', { className: 'muted', textContent: `Altitude : ${p.min} m à ${p.max} m` }));
+  box.append(h('figcaption', {}, caption(`Altitude : ${p.min} m à ${p.max} m`)));
   return box;
 }

@@ -121,8 +121,8 @@ Confidentialité ; fiches → Wikipédia et Wikidata, au toucher ; recherche de 
 satellite et aériennes, en mode Satellite seulement (zone affichée → EOX, IGN, swisstopo ou USGS) ;
 limitations de vitesse pendant un trajet en voiture (tracé à venir → serveur d'itinéraires) ; cartes
 IGN, seulement si activées ; arrêts sur le trajet, eau et refuges (tracé ou position → Overpass, à la
-demande). Les recherches et les limitations se coupent dans Réglages → Confidentialité ; les images se
-coupent en quittant le mode Satellite. Balade et profil d'altitude utilisent le serveur d'itinéraires et le relief
+demande) ; en mode Transports, zone affichée → Overpass (lignes) et Transitous (arrêts et horaires). Les recherches et les limitations se coupent dans Réglages → Confidentialité ; les images se
+coupent en quittant le mode Satellite. Boucles et profil d'altitude utilisent le serveur d'itinéraires et le relief
 déjà cités. Place de la voiture et photo, carnet de trajets et listes
 restent sur l'appareil. Pour Google, seul le composant Places UI Kit est autorisé sur
 une carte autre que la sienne (clé d'API et compte de facturation nécessaires) ; il n'est
@@ -137,7 +137,9 @@ pas intégré.
 
 ## Fonds de carte et gestes
 
-Le bouton des couches propose **Explorer**, **Satellite**, **Transports** (trains, métro, tramway,\ngares et arrêts de bus de près). Les lignes de transport affichent leur couleur lorsqu'une relation\nOpenStreetMap la renseigne ; ce n'est pas une garantie de couleur officielle ni un flux GTFS. Les\nhoraires, correspondances et perturbations en temps réel ne sont pas encore intégrés. Le tracé des\nlignes de bus n'est pas fourni par le fond de carte actuel. **Manuel** permet de tout régler.
+Le bouton des couches propose **Explorer**, **Satellite**, **Transports** (trains, métro, tramway,
+gares, arrêts, puis lignes de bus de près) et **Manuel** pour tout régler. Les lignes prennent la
+couleur renseignée dans OpenStreetMap, qui n'est pas forcément la couleur officielle du réseau.
 En mode Satellite, une mosaïque mondiale couvre toute la Terre ; des photos détaillées la recouvrent en
 France, en Espagne, en Suisse et aux États-Unis. Ailleurs, à partir du zoom 14 elle s'efface et la carte
 normale reprend. En dézoomant, la Terre est un globe. Sous le zoom 13, la voiture 3D laisse place à un
@@ -157,6 +159,24 @@ gris avec leur écart en minutes : toucher pour changer, tant que l'embranchemen
 « Voir tout le trajet » montre la suite, « Recentrer » revient à la navigation. La limitation de vitesse
 vient d'OpenStreetMap ; « ? » quand elle est inconnue. Les panneaux routiers font foi.
 
+## Temps estimé, hors connexion, transports, boucles et sorties
+
+- **Temps** : le temps restant suit la durée de chaque tronçon. Pendant le guidage, l'application compare
+  le temps réel au temps prévu et ajuste les trajets suivants (longues pauses exclues, gardé sur l'appareil,
+  effaçable dans Réglages → Navigation). Sans trajet observé, 10 % de marge en voiture ; pas de trafic en direct.
+- **Hors connexion** : A* sur les routes de la zone téléchargée (« Inclure les itinéraires », coché par défaut) :
+  sens uniques, accès interdits, limitations, feux, noms de rue, ronds-points, arrêts, variantes et recalcul.
+  Les interdictions de tourner d'OpenStreetMap ne sont pas lues, et la recherche d'adresse demande une connexion.
+  Les zones déjà téléchargées sont à refaire pour profiter des feux.
+- **Transports** : lignes et couleurs d'OpenStreetMap ; arrêts et passages de
+  [Transitous](https://transitous.org/sources/) (usage non commercial, projet libre exigé, contact attendu sur le
+  site qui héberge l'application, via l'en-tête Referer). La couverture dépend des réseaux qui publient leurs horaires.
+  `VITE_TRANSITOUS_URL` change de serveur.
+- **Boucles** : Randonnée → « Boucles » → toucher la carte pour le départ → distance. Jusqu'à quatre propositions.
+- **Sortie** : « Suivre » un sentier, ou « Sortie libre » : temps en mouvement, allure, montée, temps au kilomètre,
+  grand écran, sens inverse ; « Terminer » enregistre dans le carnet.
+- **Guidage** : toucher la barre du bas (ou la tirer vers le haut) pour envoyer l'heure d'arrivée et le reste.
+
 ## À essayer
 
 - **Randonnée** : puce « Randonnée » (les sentiers proches s'affichent) → un sentier → « Suivre ».
@@ -168,7 +188,7 @@ vient d'OpenStreetMap ; « ? » quand elle est inconnue. Les panneaux routiers f
 - **Itinéraire** : avertissement de fermeture, « Arrêt », « Partager l'heure », profil à pied ou à vélo.
 - **Autour de moi** : fontaines, toilettes, bancs, défibrillateurs, bornes, refuges.
 - **Listes** : « Enregistrer » → « À essayer » ou « Déjà fait ».
-- **Balade et carnet** : dans le panneau Randonnée.
+- **Carnet** : dans le panneau Randonnée.
 - **Soleil et ombres** : bouton des couches, « Manuel » → « Soleil et ombres » et le curseur d'heure (zoomer sur une rue).
 
 ## Limites connues
@@ -186,7 +206,8 @@ vient d'OpenStreetMap ; « ? » quand elle est inconnue. Les panneaux routiers f
 - Guidage : la voix utilise celle du navigateur ; il s'arrête si l'écran est verrouillé.
 - Horaires : seules les écritures OpenStreetMap courantes sont interprétées.
 - Emprises des pays simplifiées pour les photos aériennes (une seule source nationale à la fois).
-- Routage hors connexion simplifié : sens unique basique, pas de restrictions ni d'évitements.
+- Routage hors connexion : pas d'interdictions de tourner.
+- Transitous et le routage hors connexion n'ont pas été essayés avec de vraies données.
 
 ## Licence
 

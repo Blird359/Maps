@@ -18,12 +18,12 @@ function paint() {
 }
 export function drawTrail(lines: LngLat[][]) { shown = lines; paint(); }
 // Sentiers trouvés autour : traits fins, une couleur par sentier, référence écrite le long.
-const COLORS = ['#2e7d32', '#c62828', '#1565c0', '#ef6c00', '#6a1b9a', '#00838f'];
+export const TRAIL_COLORS = ['#2e7d32', '#c62828', '#1565c0', '#ef6c00', '#6a1b9a', '#00838f'];
 let found: { lines: LngLat[][]; ref: string }[] = [];
 function paintFound() {
   if (!styleReady()) return;
   const data = { type: 'FeatureCollection' as const, features: found.map((t, index) => ({ type: 'Feature' as const,
-    properties: { index, ref: t.ref, color: COLORS[index % COLORS.length]! }, geometry: { type: 'MultiLineString' as const, coordinates: t.lines } })) };
+    properties: { index, ref: t.ref, color: TRAIL_COLORS[index % TRAIL_COLORS.length]! }, geometry: { type: 'MultiLineString' as const, coordinates: t.lines } })) };
   const source = map.getSource('trails') as GeoJSONSource | undefined;
   if (source) return void source.setData(data);
   if (!found.length) return;

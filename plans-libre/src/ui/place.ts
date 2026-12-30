@@ -15,7 +15,7 @@ import { lastFix } from '../location';
 import { formatDistance } from '../routing';
 import type { Place } from '../place';
 import { icon, type IconName } from './icons';
-import { button, dialog, iconButton, row } from './kit';
+import { actions, button, caption, dialog, header, iconButton, linkButton, linkRow, note, row, tabs, title } from './kit';
 import { openSheet, sheetPadding } from './sheet';
 import { criteriaSection } from './criteria';
 import { parkAt } from './car';
@@ -74,15 +74,12 @@ const centerOffset = (): [number, number] => {
   return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
 };
 
-const link = (iconName: IconName, text: string, href: string) =>
-  h('a', { className: 'row', href, target: '_blank', rel: 'noopener noreferrer' }, icon(iconName, 'row-icon'), h('span', { className: 'row-title', textContent: text }));
-
 function externalLinks(place: Place) {
   const q = encodeURIComponent([place.name, place.detail].filter(Boolean).join(' '));
   return h('div', {},
-    link('external', 'Avis et photos sur Google Maps', `https://www.google.com/maps/search/?api=1&query=${q}`),
-    link('external', 'Avis sur Tripadvisor', `https://www.tripadvisor.fr/Search?q=${q}`),
-    h('p', { className: 'muted pad', textContent: 'Rien n’est envoyé à ces sites tant que vous ne touchez pas le lien.' }));
+    linkRow('external', 'Avis et photos sur Google Maps', `https://www.google.com/maps/search/?api=1&query=${q}`),
+    linkRow('external', 'Avis sur Tripadvisor', `https://www.tripadvisor.fr/Search?q=${q}`),
+    note('Rien n’est envoyé à ces sites tant que vous ne touchez pas le lien.'));
 }
 
 function infoRows(info: PlaceInfo): Node[] {
@@ -95,19 +92,19 @@ function infoRows(info: PlaceInfo): Node[] {
       : row('clock', 'Horaires', info.openingHours));
   }
   if (info.address) rows.push(row('pin', info.address, null));
-  if (info.phone) rows.push(link('phone', info.phone, `tel:${info.phone.replace(/[^\d+]/g, '')}`));
-  if (info.website) rows.push(link('globe', new URL(info.website).hostname.replace(/^www\./, ''), info.website));
+  if (info.phone) rows.push(linkRow('phone', info.phone, `tel:${info.phone.replace(/[^\d+]/g, '')}`));
+  if (info.website) rows.push(linkRow('globe', new URL(info.website).hostname.replace(/^www\./, ''), info.website));
   if (info.cuisine) rows.push(row('info', `Cuisine : ${info.cuisine}`, null));
   if (info.description) rows.push(row('info', info.description, null));
   return rows;
 }
 
 export function showPlace(place: Place, remove?: () => void) {
-  const title = h('h2', { textContent: place.name });
+  const heading = title(place.name);
   const rating = h('div', { className: 'rating' });
-  const meta = h('p', { className: 'muted' });
-  const status = h('p', { className: 'status' });
-  const actions = h('div', { className: 'chips scroll-x actions' });
+  const meta = caption('');
+  const status = h('div', {});
+  const bar = h('div', {});
   const gallery = h('div', { className: 'gallery scroll-x' });
   const overview = h('div', { className: 'tab-panel' });
   const reviewsPanel = h('div', { className: 'tab-panel', hidden: true });
@@ -118,16 +115,16 @@ export function showPlace(place: Place, remove?: () => void) {
     const from = lastFix ? formatDistance(distance([lastFix.lon, lastFix.lat], [place.lon, place.lat]), prefs.units) : '';
     meta.textContent = [cat?.label.replace(/s$/, ''), from, !cat ? place.detail : ''].filter(Boolean).join(' · ');
     const state = openState(info?.openingHours);
-    status.textContent = state?.label ?? '';
-    status.className = `status ${state ? (state.open ? 'open' : 'closed') : ''}`;
-    actions.replaceChildren(
-      button('Itinéraire', () => directions(place, false), { icon: 'directions', kind: 'primary' }),
+    status.replaceChildren(...(state ? [note(state.label, { strong: true, tone: state.open ? 'ok' : 'danger' })] : []));
+    bar.replaceChildren(actions([
+      button('Itinéraire', () => directions(place, false), { icon: 'directions', variant: 'primary' }),
       button('Démarrer', () => directions(place, true), { icon: 'navigation' }),
       remove ? button('Retirer', remove, { icon: 'trash' }) : button('Enregistrer', () => chooseList(place), { icon: 'bookmark' }),
-      ...(info?.phone && safePhone(info.phone) ? [h('a', { className: 'btn', href: `tel:${info.phone.replace(/[^\d+]/g, '')}` }, icon('phone'), h('span', { textContent: 'Appeler' }))] : []),
-      ...(safeWebsite(info?.website) ? [h('a', { className: 'btn', href: info!.website!, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), h('span', { textContent: 'Site' }))] : []),
+      ...(info?.phone && safePhone(info.phone) ? [linkButton('Appeler', `tel:${info.phone.replace(/[^\d+]/g, '')}`, { icon: 'phone' })] : []),
+      ...(safeWebsite(info?.website) ? [linkButton('Site', info!.website!, { icon: 'globe' })] : []),
       button('Partager', () => void share(place), { icon: 'share' }),
-      ...(place.name === 'Repère placé' ? [button('Voiture ici', () => parkAt(place.lon, place.lat), { icon: 'car' })] : []));
+      ...(place.name === 'Repère placé' ? [button('Voiture ici', () => parkAt(place.lon, place.lat), { icon: 'car' })] : []),
+    ], { scroll: true }));
     const coords = `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
     overview.replaceChildren(
       ...(place.detail && !info?.address ? [row('pin', place.detail, null)] : []),
@@ -137,23 +134,21 @@ export function showPlace(place: Place, remove?: () => void) {
   };
 
   const renderReviews = (r: Reviews | null) => {
-    if (r?.average) rating.replaceChildren(h('b', { textContent: r.average.toLocaleString('fr-FR') }), stars(r.average), h('span', { className: 'muted', textContent: `(${r.count})` }));
+    if (r?.average) rating.replaceChildren(h('b', { textContent: r.average.toLocaleString('fr-FR') }), stars(r.average), caption(`(${r.count})`));
     reviewsPanel.replaceChildren(
-      ...(!r ? [h('p', { className: 'muted pad', textContent: 'Avis indisponibles pour le moment.' })]
-        : !r.count ? [h('p', { className: 'muted pad', textContent: 'Aucun avis libre pour ce lieu.' })]
+      ...(!r ? [note('Avis indisponibles pour le moment.')]
+        : !r.count ? [note('Aucun avis libre pour ce lieu.')]
           : r.list.slice(0, 30).map((v) => h('article', { className: 'review' },
-            h('div', {}, h('b', { textContent: v.author }), h('span', { className: 'muted', textContent: v.date ? ` · ${new Date(v.date).toLocaleDateString('fr-FR')}` : '' })),
+            h('div', {}, h('b', { textContent: v.author }), caption(v.date ? ` · ${new Date(v.date).toLocaleDateString('fr-FR')}` : '')),
             v.stars !== null ? stars(v.stars) : null,
             v.text ? h('p', { textContent: v.text }) : null))),
-      h('a', { className: 'btn', href: 'https://mangrove.reviews', target: '_blank', rel: 'noopener noreferrer' }, icon('edit'), h('span', { textContent: 'Écrire un avis sur Mangrove' })),
-      h('p', { className: 'muted pad', textContent: 'Avis : Mangrove (CC BY 4.0), base libre et sans compte.' }),
+      linkButton('Écrire un avis sur Mangrove', 'https://mangrove.reviews', { icon: 'edit', block: true }),
+      note('Avis : Mangrove (CC BY 4.0), base libre et sans compte.'),
       ...(prefs.externalLinks ? [externalLinks(place)] : []));
   };
 
-  const tabs = [['Aperçu', overview], ['Avis', reviewsPanel]] as const;
-  const tabButtons = tabs.map(([label, panel], i) => h('button', { type: 'button', textContent: label, role: 'tab', 'aria-selected': String(i === 0),
-    onclick: () => { criteria.hidden = panel !== overview; tabs.forEach(([, p], j) => { p.hidden = p !== panel; tabButtons[j]!.setAttribute('aria-selected', String(p === panel)); }); haptic('tap'); } }));
-  if (!prefs.reviews) tabButtons[1]!.hidden = true;
+  const tabBar = tabs([{ label: 'Aperçu', panel: overview }, { label: 'Avis', panel: reviewsPanel, hidden: !prefs.reviews }],
+    (i) => (criteria.hidden = i !== 0));
 
   const criteria = h('div', {});
   // Les critères n'ont de sens que pour un lieu où l'on entre ou s'assoit.
@@ -186,8 +181,8 @@ export function showPlace(place: Place, remove?: () => void) {
     show: () => {
       renderHeader();
       criteria.replaceChildren(...(checkable() ? [criteriaSection(place)] : []));
-      openSheet([status, actions, gallery, h('div', { className: 'tabs', role: 'tablist' }, ...tabButtons), criteria, overview, reviewsPanel],
-        { snap: 'half', peek: 200, header: h('div', { className: 'place-head' }, h('div', {}, title, rating, meta), iconButton('close', 'Fermer', back, 'round')) });
+      openSheet([status, bar, gallery, tabBar, criteria, overview, reviewsPanel],
+        { snap: 'half', peek: 200, header: header(heading, { onClose: back, below: [rating, meta] }) });
       marker?.remove();
       // Lieu connu : son icône grandit. Adresse ou repère sans icône : épingle rouge.
       if (place.spot || place.category) selectPlace({ lon: place.lon, lat: place.lat, name: place.name, category: place.category, saved: place.spot === 'saved' });

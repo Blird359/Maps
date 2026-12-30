@@ -5,7 +5,7 @@ import { map, onStyle, styleReady } from '../map';
 import { sunPosition } from '../hike/sun';
 import { shadowRing } from '../daily/shadows';
 import type { LngLat } from '../geo';
-import { iconButton } from './kit';
+import { caption, iconButton } from './kit';
 
 let minutes: number | null = null; // null : ombres masquées
 let panel: HTMLElement | null = null;
@@ -68,7 +68,7 @@ export function toggleShadows(on: boolean) {
   slider.oninput = () => { minutes = +slider.value; paint(); };
   label = h('b', {});
   panel = h('div', { className: 'shadow-bar' }, h('div', {}, label, iconButton('close', 'Masquer les ombres', () => toggleShadows(false))), slider,
-    h('span', { className: 'muted', textContent: 'Indicatif : bâtiments seuls, sans arbres ni relief ; hauteurs parfois supposées par la carte.' }));
+    caption('Indicatif : bâtiments seuls, sans arbres ni relief ; hauteurs parfois supposées par la carte.'));
   document.body.append(panel);
   paint();
 }

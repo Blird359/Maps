@@ -47,6 +47,7 @@ export interface Prefs {
   trailSearch: boolean;
   alertSound: boolean;
   routeSearch: boolean;
+  transitOnline: boolean;
 }
 
 export const DEFAULTS: Prefs = {
@@ -57,7 +58,7 @@ export const DEFAULTS: Prefs = {
   voice: true, units: 'km', avoidTolls: false, avoidHighways: false, avoidFerries: false,
   vehicle: 'voiture', alwaysCar: false, carColor: 'modele', carSize: 'normal', autoZoom: true, navPitch: true,
   history: true, reviews: true, photos: true, details: true, externalLinks: true,
-  topo: false, slopes: false, contourLines: false, speedLimit: true, adminNames: true, monuments: true, trailSearch: true, alertSound: true, routeSearch: true,
+  topo: false, slopes: false, contourLines: false, speedLimit: true, adminNames: true, monuments: true, trailSearch: true, alertSound: true, routeSearch: true, transitOnline: true,
 };
 
 export const prefs: Prefs = { ...DEFAULTS, ...settings.get<Partial<Prefs>>('prefs', {}) };

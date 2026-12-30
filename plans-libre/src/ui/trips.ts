@@ -5,7 +5,7 @@ import { addPoint, deleteTrip, saveTrip, tripFeature, tripLength, tripName, trip
 import { saveFile, toGpx } from '../exporters';
 import { formatDistance, formatDuration } from '../routing';
 import { prefs } from '../prefs';
-import { button, dialog, iconButton, row } from './kit';
+import { button, dialog, iconButton, note, row } from './kit';
 import { showTrail } from './hike';
 
 let recording: Trip | null = null;
@@ -35,13 +35,12 @@ const gpx = (list: Trip[], name: string) => void saveFile(name, toGpx(list.map(t
 
 export function showTrips() {
   const d = dialog('Carnet de trajets',
-    button(recording ? 'Arrêter l’enregistrement' : 'Enregistrer un trajet', () => { d.close(); if (recording) stop(); else start(); }, { icon: 'navigation', kind: 'primary' }),
-    h('p', { className: 'muted', textContent: 'Enregistré sur cet appareil seulement, écran allumé : une application web ne suit pas la position écran verrouillé.' }),
+    button(recording ? 'Arrêter l’enregistrement' : 'Enregistrer un trajet', () => { d.close(); if (recording) stop(); else start(); }, { icon: 'navigation', variant: 'primary', block: true }),
+    note('Enregistré sur cet appareil seulement, écran allumé : une application web ne suit pas la position écran verrouillé.'),
     ...trips().map((t) => row('walk', tripName(t), `${formatDistance(tripLength(t), prefs.units)} · ${formatDuration((t.end - t.start) / 1000)}`,
       () => { d.close(); showTrail(tripName(t), [t.points], undefined, { label: 'Durée enregistrée', seconds: (t.end - t.start) / 1000 }); },
-      h('span', {},
-        iconButton('download', 'Exporter en GPX', () => gpx([t], `trajet-${new Date(t.start).toISOString().slice(0, 10)}.gpx`)),
-        iconButton('trash', 'Supprimer ce trajet', () => { if (confirm('Supprimer ce trajet ?')) { deleteTrip(t.id); d.close(); showTrips(); } })))));
+      iconButton('download', 'Exporter en GPX', () => gpx([t], `trajet-${new Date(t.start).toISOString().slice(0, 10)}.gpx`)),
+      iconButton('trash', 'Supprimer ce trajet', () => { if (confirm('Supprimer ce trajet ?')) { deleteTrip(t.id); d.close(); showTrips(); } }))));
 }
 
 export const initTrips = () => onFix((fix) => {

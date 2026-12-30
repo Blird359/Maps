@@ -8,7 +8,11 @@ export const MODES: { id: Mode; label: string }[] = [
 ];
 export interface LonLat { lon: number; lat: number; type?: string }
 export interface Maneuver { instruction: string; type: number; index: number; time: number }
-export interface Route { coords: [number, number][]; meters: number; seconds: number; maneuvers: Maneuver[]; mode: Mode }
+export interface Route { coords: [number, number][]; meters: number; seconds: number; maneuvers: Maneuver[]; mode: Mode;
+  /** Secondes prévues à chaque sommet, et correction appliquée (voir eta.ts). */
+  times?: number[]; factor?: number;
+  /** Calculé sur l'appareil, sans connexion. */
+  offline?: boolean }
 
 export const valhallaUrl = () => settings.get('valhalla', '') || DEFAULT_VALHALLA_URL;
 
@@ -36,13 +40,17 @@ export function parseRoute(data: ValhallaResponse, mode: Mode): Route {
 
 let nextSlot = 0;
 
-export interface RouteOptions { avoidTolls?: boolean; avoidHighways?: boolean; avoidFerries?: boolean; alternates?: number; via?: LonLat[] }
+export interface RouteOptions { avoidTolls?: boolean; avoidHighways?: boolean; avoidFerries?: boolean; alternates?: number; via?: LonLat[];
+  /** Préférer sentiers et chemins, y compris de montagne (boucles de randonnée). */
+  trails?: boolean }
 
 export function routeRequest(from: LonLat, to: LonLat, mode: Mode, o: RouteOptions = {}) {
   const costing: Record<string, number> = {};
   if (o.avoidFerries) costing.use_ferry = 0;
   if (mode === 'auto' && o.avoidTolls) costing.use_tolls = 0;
   if (mode === 'auto' && o.avoidHighways) costing.use_highways = 0;
+  if (o.trails && mode === 'pedestrian') Object.assign(costing, { use_tracks: 1, use_hills: 0.8, walkway_factor: 0.8, max_hiking_difficulty: 4 });
+  if (o.trails && mode === 'bicycle') Object.assign(costing, { use_roads: 0.2, use_hills: 0.7 });
   return {
     locations: [from, ...(o.via ?? []), to].map(({ lat, lon, type }) => ({ lat, lon, ...(type ? { type } : {}) })),
     costing: mode,
@@ -61,7 +69,17 @@ export async function fetchRoutes(from: LonLat, to: LonLat, mode: Mode, options:
   signal?.throwIfAborted();
   const url = new URL('route', valhallaUrl().replace(/\/?$/, '/'));
   url.searchParams.set('json', JSON.stringify(routeRequest(from, to, mode, options)));
-  const res = await fetch(url, { signal });
+  // Réseau très faible : on abandonne au bout de 12 s pour passer au calcul sur l'appareil.
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 12_000);
+  const cancel = () => timeout.abort();
+  signal?.addEventListener('abort', cancel);
+  let res: Response;
+  try { res = await fetch(url, { signal: timeout.signal }); }
+  catch (e) {
+    if (signal?.aborted) throw e;
+    throw new Error('Le serveur d’itinéraires ne répond pas.');
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); }
   if (res.status === 429) throw new Error('Serveur d’itinéraires saturé, réessayez dans un instant.');
   const data = (await res.json().catch(() => ({}))) as ValhallaResponse;
   if (!res.ok) throw new Error(res.status === 400 ? 'Aucun itinéraire possible entre ces deux points.' : 'Le serveur d’itinéraires ne répond pas.');

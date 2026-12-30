@@ -13,7 +13,7 @@ import { initPoiLayer } from './poi-layer';
 import { bestPoi, poiDetail } from './poi';
 import { CATEGORIES, categoryOf } from './categories';
 import { icon, iconSvg, type IconName } from './ui/icons';
-import { dialog } from './ui/kit';
+import { chip, dialog, tileGrid } from './ui/kit';
 import { closeSheet, initSheet } from './ui/sheet';
 import { back, current, onHome, reset } from './ui/nav-stack';
 import { catBadge, initSearch, openSearch } from './ui/search';
@@ -31,6 +31,7 @@ import { showHike } from './ui/hike';
 import { adminAt, adminSubject, initAdmin } from './admin';
 import { initMonuments } from './monuments';
 import { showWiki } from './ui/wiki-card';
+import { initTransit, transitClick } from './ui/transit';
 
 initAppearance();
 initPwa();
@@ -56,6 +57,7 @@ initShadows();
 initAdmin();
 initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
+initTransit();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -64,23 +66,26 @@ onDirections(showDirections);
 // Barre de recherche et catégories.
 $('search-open').onclick = () => openSearch();
 $('btn-settings').onclick = () => showSettings();
-const chip = (id: string) => CATEGORIES.find((c) => c.id === id)!;
+const category = (id: string) => CATEGORIES.find((c) => c.id === id)!;
+const shortcut = (label: string, lead: Node, open: () => void) => chip(label, open, { lead });
 $('categories').replaceChildren(
-  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showHike(); } }, icon('walk'), h('span', { textContent: 'Randonnée' })),
-  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showAround(); } }, icon('pin'), h('span', { textContent: 'Autour de moi' })),
-  h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showCar(); } }, icon('car'), h('span', { textContent: 'Ma voiture' })),
+  shortcut('Randonnée', icon('walk'), showHike),
+  shortcut('Autour de moi', icon('pin'), showAround),
+  shortcut('Ma voiture', icon('car'), showCar),
   ...['restaurant', 'courses', 'parking', 'carburant', 'chaussures', 'cafe', 'pharmacie', 'hotel'].map((id) =>
-    h('button', { type: 'button', className: 'chip', onclick: () => { haptic(); showResults(chip(id)); } }, catBadge(chip(id)), h('span', { textContent: chip(id).label }))),
-  h('button', { type: 'button', className: 'chip', onclick: () => openSearch() }, icon('more'), h('span', { textContent: 'Plus' })));
+    shortcut(category(id).label, catBadge(category(id)), () => showResults(category(id)))),
+  shortcut('Plus', icon('more'), () => openSearch()));
 
 /** Services utiles autour de soi. */
 function showAround() {
-  const d = dialog('Autour de moi', h('div', { className: 'cat-grid' }, ...['eau', 'toilettes', 'banc', 'defibrillateur', 'recharge', 'refuge'].map((id) =>
-    h('button', { type: 'button', onclick: () => {
+  const d = dialog('Autour de moi', tileGrid(['eau', 'toilettes', 'banc', 'defibrillateur', 'recharge', 'refuge'].map((id) => ({
+    label: category(id).label, picture: catBadge(category(id)),
+    onClick: () => {
       d.close();
       if (lastFix) map.jumpTo({ center: [lastFix.lon, lastFix.lat], zoom: Math.max(14, map.getZoom()) });
-      showResults(chip(id));
-    } }, catBadge(chip(id)), h('span', { textContent: chip(id).label })))));
+      showResults(category(id));
+    },
+  }))));
   startWatching();
 }
 
@@ -125,6 +130,7 @@ $('btn-layers').onclick = () => { haptic(); showLayers(); };
 const free = () => ['home', 'place', 'saved', 'results', 'hike', 'wiki'].includes(current());
 map.on('click', (e) => {
   if (!free() || Date.now() - pressed < 800) return;
+  if (transitClick(e)) return;
   const { x, y } = e.point;
   const features = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]]);
   const hit = features.find((f) => f.source === 'places');

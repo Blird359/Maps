@@ -1,10 +1,10 @@
 // Fournisseurs simulés : permet de tester sans réseau. Les formes d'URL et de réponses
 // suivent les documentations publiques, mais ne prouvent pas le comportement des vrais serveurs.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 const vtpbf = await import('@maplibre/vt-pbf');
 const fixture = (f) => readFileSync(new URL(`../tests/fixtures/${f}`, import.meta.url));
-// Polices SDF facultatives pour les captures d'écran : GLYPHS=/chemin/0-255.pbf
-const glyphs = process.env.GLYPHS && existsSync(process.env.GLYPHS) ? readFileSync(process.env.GLYPHS) : Buffer.alloc(0);
+// Glyphes Noto Sans (licence OFL) : sans eux la carte n'affiche aucun nom.
+let glyphs;
 
 const rect = (x, y, w, h) => [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]];
 const poly = (g, tags = {}) => ({ type: 3, geometry: g, tags });
@@ -45,7 +45,7 @@ export async function mockProviders(context) {
     requests.push(url.href);
     if (url.host === 'tiles.openfreemap.org') {
       if (url.pathname === '/planet') return json(route, { tilejson: '3.0.0', maxzoom: 14, tiles: ['https://tiles.openfreemap.org/planet/v1/{z}/{x}/{y}.pbf'] });
-      if (url.pathname.startsWith('/fonts/')) return send(route, url.pathname.endsWith('0-255.pbf') ? glyphs : Buffer.alloc(0), 'application/x-protobuf');
+      if (url.pathname.startsWith('/fonts/')) return send(route, url.pathname.endsWith('0-255.pbf') ? (glyphs ??= fixture('glyphs.pbf')) : Buffer.alloc(0), 'application/x-protobuf');
       return send(route, tile, 'application/x-protobuf');
     }
     if (url.host === 'tiles.mapterhorn.com') {
@@ -65,6 +65,11 @@ export async function mockProviders(context) {
       const q = new URLSearchParams(route.request().postData()).get('data');
       if (q.includes('"administrative"')) return json(route, { elements: [{ type: 'relation', id: 38, center: { lat: 45.25, lon: 5.6 },
         tags: { name: 'Isère', 'ref:INSEE': '38', 'ISO3166-2': 'FR-38', population: '1284948', wikipedia: 'fr:Isère (département)' } }] });
+      if (q.includes('subway|tram')) {
+        const way = (ref, lat) => ({ type: 'way', ref, geometry: [{ lat, lon: -16.2560 }, { lat: lat + 0.0012, lon: -16.2505 }, { lat: lat + 0.0006, lon: -16.2440 }] });
+        const rel = (id, ref, colour, name, members) => ({ type: 'relation', id, tags: { type: 'route', route: 'tram', ref, colour, name }, members });
+        return json(route, { elements: [rel(1, 'L1', '#e30613', 'Tranvía L1', [way(1, 28.4638)]), rel(2, 'L2', '#0072bc', 'Tranvía L2', [way(1, 28.4638), way(2, 28.4622)])] });
+      }
       if (q.includes('"route"')) return json(route, { elements: [{ type: 'relation', id: 9, tags: { name: 'Sendero de Anaga', ref: 'PR-TF 2' }, members: [
         { type: 'way', ref: 90, geometry: [{ lat: 28.4636, lon: -16.2518 }, { lat: 28.4660, lon: -16.2500 }, { lat: 28.4690, lon: -16.2510 }] }] },
         { type: 'way', id: 90, tags: { sac_scale: 'mountain_hiking' } }] });
@@ -72,6 +77,12 @@ export async function mockProviders(context) {
       const at = (i) => ({ type: 'node', id: i, lat: 28.4636 + [8, -12, 5, -6][i] * 1e-4, lon: -16.2518 + [-9, 6, 13, -3][i] * 1e-4 });
       return json(route, { elements: ['La Cazuela', 'El Aguarde', 'Bodeguita Canaria', 'Mesón Castellano'].map((name, i) => (
         { ...at(i), tags: { name, amenity: 'restaurant', cuisine: 'regional', opening_hours: i === 2 ? 'Mo off; Tu-Su 13:00-14:00' : '24/7', phone: '+34 922 000 000', website: 'exemple.es', 'addr:street': 'Calle del Pilar', 'addr:housenumber': String(4 + i) } })) });
+    }
+    if (url.host === 'api.transitous.org') {
+      if (url.pathname.endsWith('/map/stops')) return json(route, [{ name: 'Intercambiador', stopId: 'es_1', lat: 28.4644, lon: -16.2521 }]);
+      const stopTime = (min, ref, color, headsign, live) => ({ mode: 'TRAM', realTime: live, headsign, routeShortName: ref, routeColor: color,
+        place: { name: 'Intercambiador', lat: 28.465, lon: -16.2505, departure: new Date(Date.now() + min * 60000).toISOString(), scheduledDeparture: new Date(Date.now() + (min - (live ? 2 : 0)) * 60000).toISOString() } });
+      return json(route, { stopTimes: [stopTime(3, 'L1', 'e30613', 'La Laguna', true), stopTime(11, 'L1', 'e30613', 'La Laguna', true), stopTime(7, 'L2', '0072bc', 'Tíncer', false)] });
     }
     if (url.host === 'query.wikidata.org') return json(route, { results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q1' },
       itemLabel: { value: 'Auditorio de Tenerife' }, at: { value: 'Point(-16.2505 28.4650)' }, links: { value: '40' },

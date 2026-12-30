@@ -6,7 +6,7 @@ import { deletePack, downloadPack, listPacks, updatePack, type Pack } from '../o
 import { downloadZone, evictZone } from '../offline-route';
 import { deleteZone } from '../store';
 import { estimate, type BBox } from '../tiles';
-import { button, iconButton, row, toggle } from './kit';
+import { actions, button, header, iconButton, note, row, toggle } from './kit';
 import { openSheet, closeSheet, sheetPadding } from './sheet';
 import { back, current, push } from './nav-stack';
 import { haptic } from './haptics';
@@ -35,18 +35,18 @@ function list() {
   };
   outline();
   openSheet([
-    button('Sélectionner une zone', draw, { icon: 'box', kind: 'primary wide' }),
+    button('Sélectionner une zone', draw, { icon: 'box', variant: 'primary', block: true }),
     ...(packs.length ? packs.map((p) => row('map', p.name, `${mb(p.bytes)} · ${new Date(p.createdAt).toLocaleDateString('fr-FR')}${p.zoneId ? ' · itinéraires inclus' : ''}`,
       () => map.fitBounds([[p.bbox[0], p.bbox[1]], [p.bbox[2], p.bbox[3]]], { padding: sheetPadding() }),
       iconButton('trash', `Supprimer ${p.name}`, () => void remove(p))))
-      : [h('p', { className: 'muted pad', textContent: 'Aucune zone. Dessinez un rectangle sur la carte pour la consulter sans connexion.' })]),
-  ], { snap: 'half', header: h('div', { className: 'place-head' }, h('h2', { textContent: 'Cartes hors ligne' }), iconButton('close', 'Fermer', back, 'round')) });
+      : [note('Aucune zone. Dessinez un rectangle sur la carte pour la consulter sans connexion.')]),
+  ], { snap: 'half', header: header('Cartes hors ligne', { onClose: back }) });
 }
 
 function draw() {
   const layer = $('draw');
   let rect: Rect | null = null;
-  let withRoutes = false;
+  let withRoutes = true;
   let controller: AbortController | null = null;
   let busy = false;
 
@@ -72,16 +72,15 @@ function draw() {
     const valid = rect && Math.abs(rect.x2 - rect.x1) > 30 && Math.abs(rect.y2 - rect.y1) > 30;
     if (!valid) {
       panel.replaceChildren(h('p', { textContent: 'Dessinez un rectangle avec le doigt sur la zone à garder.' }),
-        h('div', { className: 'chips' }, button('Annuler', back)));
+        actions([button('Annuler', back)]));
       return;
     }
     const e = estimate(bbox());
-    const download = button('Télécharger', () => void run(), { icon: 'download', kind: 'primary' });
-    download.disabled = !e.ok;
+    const download = button('Télécharger', () => void run(), { icon: 'download', variant: 'primary', disabled: !e.ok });
     panel.replaceChildren(
       h('p', { role: 'status', textContent: e.ok ? `Environ ${mb(e.bytes)}, relief et sentiers compris` : 'Zone trop grande : réduisez le rectangle (50 Mo maximum).' }),
       toggle('Inclure les itinéraires', withRoutes, (v) => (withRoutes = v), 'Pour calculer un trajet sans connexion (petites zones).'),
-      h('div', { className: 'chips' }, button('Annuler', back), button('Redessiner', () => { rect = null; paint(); describe(); }), download));
+      actions([button('Annuler', back), button('Redessiner', () => { rect = null; paint(); describe(); }), download]));
   };
 
   const run = async () => {
@@ -90,7 +89,7 @@ function draw() {
     controller = new AbortController();
     const bar = h('progress', { max: 1, value: 0 });
     panel.replaceChildren(h('p', { role: 'status', textContent: 'Téléchargement de la carte…' }), bar,
-      h('div', { className: 'chips' }, button('Annuler', () => { controller!.abort(); back(); })));
+      actions([button('Annuler', () => { controller!.abort(); back(); })]));
     try {
       const pack = await downloadPack(area, `Zone ${listPacks().length + 1}`, (done, total) => (bar.value = done / total), controller.signal);
       if (prefs.trailSearch) {
