@@ -1,5 +1,5 @@
 import { h } from '../../dom';
-import { icon, type IconName } from '../icons';
+import { icon, type IconName } from '../../icons';
 import { maneuverIcon, maneuverIconSvg } from '../../maneuver';
 import { caption, type Tone } from './text';
 

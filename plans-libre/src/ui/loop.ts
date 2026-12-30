@@ -11,7 +11,7 @@ import type { LonLat } from '../routing';
 import { actions, badge, button, header, note, row, segmented, toggle } from './kit';
 import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 import { drawTrails, fitTrail, trailAt, TRAIL_COLORS } from './trail-map';
 import { showTrail } from './hike';
 

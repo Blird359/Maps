@@ -1,6 +1,6 @@
 /** Panneau inférieur à trois crans (aperçu, moitié, plein écran), glissable au doigt. */
 import { $, h } from '../dom';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 export type Snap = 'peek' | 'half' | 'full';
 let snap: Snap = 'half';

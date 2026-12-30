@@ -3,6 +3,8 @@ import { parsePhotos, type Photo } from './photos';
 import { OVERPASS_URL } from './config';
 
 export interface WikiRef { wikidata?: string; wikipedia?: string }
+/** Ce qu'il faut pour ouvrir une fiche (région, département, ville, monument). */
+export interface WikiSubject extends WikiRef { name: string; facts?: [string, string][]; go?: () => void; resolve?: () => Promise<WikiRef> }
 export interface Article { title: string; extract: string; url: string; photos: Photo[] }
 
 const json = async <T>(url: string): Promise<T> => {

@@ -6,7 +6,7 @@ import { lastFix, startWatching } from '../location';
 import { car, elapsed, saveCar, shrink, type Car } from '../daily/car';
 import { actions, button, dialog, fileButton, note, textField } from './kit';
 import { showDirections } from './directions';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 let marker: Marker | null = null;
 

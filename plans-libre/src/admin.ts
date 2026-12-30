@@ -6,7 +6,7 @@ import { PALETTES } from './map-style';
 import { key } from './map-rules/entities';
 import { mergeLabels } from './map-rules/labels';
 import { onPrefs, prefs, resolveMapStyle } from './prefs';
-import type { WikiSubject } from './ui/wiki-card';
+import type { WikiSubject } from './wiki';
 
 export interface AdminArea { lon: number; lat: number; name: string; level: number; tags: Record<string, string | undefined> }
 interface Element { center?: { lat: number; lon: number }; tags?: Record<string, string> }

@@ -9,7 +9,7 @@ import { fetchNetwork, MODE_LABEL, textOn, type BBox, type Line, type Network } 
 import { fetchDepartures, fetchStops, groupDepartures, waitLabel, type TransitStop } from '../transit/times';
 import { setTimetableStops, stationAt, STATION_LAYER } from '../map-rules/station-layer';
 import { actions, badge, button, dialog, heading, infoRow, note, noteWith, row } from './kit';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 const MIN_LINES = 10.5, MIN_BUS = 13.5, MIN_STOPS = 13.5;
 // Les sorties seulement quand on regarde la station de près.

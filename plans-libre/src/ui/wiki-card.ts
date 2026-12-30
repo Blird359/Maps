@@ -1,11 +1,11 @@
 /** Fiche d'une région, d'un département ou d'un monument : faits connus, résumé Wikipédia, photos. */
 import { h } from '../dom';
-import { fetchArticle, type Article, type WikiRef } from '../wiki';
+import { fetchArticle, type Article, type WikiSubject } from '../wiki';
 import { actions, button, facts, header, note, noteWith, paragraph } from './kit';
 import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
 
-export interface WikiSubject extends WikiRef { name: string; facts?: [string, string][]; go?: () => void; resolve?: () => Promise<WikiRef> }
+export type { WikiSubject } from '../wiki';
 
 export function showWiki(subject: WikiSubject) {
   let article: Article | null = null;

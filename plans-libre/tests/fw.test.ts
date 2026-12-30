@@ -70,3 +70,11 @@ describe('écrans', () => {
     expect(map.off).toHaveBeenCalledTimes(2);
   });
 });
+
+it('la feuille se range au cran le plus proche', async () => {
+  const { nearestSnap } = await import('../src/fw/sheet');
+  const heights = { peek: 150, half: 400, full: 800 };
+  expect(nearestSnap(heights, 100)).toBe('peek');
+  expect(nearestSnap(heights, 330)).toBe('half');
+  expect(nearestSnap(heights, 700)).toBe('full');
+});

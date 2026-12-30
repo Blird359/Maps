@@ -561,3 +561,81 @@ await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, a
     execSync('npx vite build', { stdio: 'ignore' });
   }
 });
+
+// ---------- Nouvelle interface (next.html) ----------
+const next = (url, hash = HERE) => `${url}next.html${hash}`;
+
+await run('nouvelle : catégorie, fiche, avis, retour', {}, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 3000);
+  await shot(page, 'n01-accueil');
+  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.locator('.result', { hasText: 'La Cazuela' }).waitFor();
+  await settle(page);
+  assert.equal(await page.locator('.result-pin').count(), 4);
+  await shot(page, 'n02-restaurants');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.locator('.rating b').waitFor();
+  assert.equal(await page.locator('.rating b').innerText(), '4,5');
+  assert.equal(await page.locator('.result-pin').count(), 0, 'les pastilles sont retirées sous la fiche');
+  await settle(page);
+  await shot(page, 'n03-fiche');
+  await page.getByRole('tab', { name: 'Avis' }).click();
+  assert.match(await page.locator('.sheet').innerText(), /papas arrugadas/);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.result').first().waitFor();
+  assert.equal(await page.locator('.result-pin').count(), 4);
+  await page.goBack();
+  await settle(page);
+  assert.equal(await page.isVisible('.sheet'), false);
+  assert.ok(await page.isVisible('.searchbox'));
+  assert.equal(await page.locator('.result-pin').count(), 0);
+});
+
+await run('nouvelle : recherche, fiche, enregistrer', {}, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.click('.searchbox');
+  await settle(page, 500);
+  await shot(page, 'n04-recherche');
+  await page.fill('.search-input', 'chauss');
+  await page.locator('.page .row', { hasText: 'Chaussures' }).waitFor();
+  await page.fill('.search-input', 'plaza');
+  await page.locator('.page .row', { hasText: 'Plaza de España' }).click();
+  await settle(page);
+  assert.equal(await page.locator('img[src="x"]').count(), 0, 'le texte externe reste du texte');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.locator('.dialog .row', { hasText: 'Domicile' }).click();
+  await page.getByText('Enregistré dans « Domicile ».').waitFor();
+  await shot(page, 'n05-enregistre');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  // Retour à la recherche, saisie conservée.
+  assert.equal(await page.inputValue('.search-input'), 'plaza');
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await settle(page, 500);
+  await page.click('.searchbox');
+  await page.locator('.page .row', { hasText: 'Domicile' }).waitFor();
+});
+
+await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'dark', device: 'iPhone SE' }, async ({ page, url }) => {
+  await page.goto(next(url, '#14/28.4650/-16.2510'));
+  await settle(page, 2500);
+  await page.locator('.monument', { hasText: 'Auditorio' }).click({ timeout: 8000 });
+  await page.getByText('Texte simulé de Wikipédia.').waitFor();
+  await settle(page);
+  await shot(page, 'n06-monument-sombre');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.locator('.result').first().waitFor();
+  await settle(page);
+  await shot(page, 'n07-resultats-sombre');
+});
+
+await run('nouvelle : servie malgré le service worker', { serviceWorkers: 'allow' }, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await settle(page);
+  await page.goto(next(url));
+  await page.locator('.searchbox').waitFor();
+});

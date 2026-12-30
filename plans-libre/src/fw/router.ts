@@ -32,6 +32,7 @@ export function createRouter<V>(history: HistoryLike = window.history, events: E
     const top = stack[stack.length - 1];
     if (!top) return current.set(null);
     const made = runIn(root, () => createScope(top.view));
+    root.cleanups.length = 0; // on garde `dispose` nous-mêmes : rien à accumuler
     dispose = made.dispose;
     current.set({ name: top.name, view: made.value });
   };

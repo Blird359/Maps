@@ -63,7 +63,7 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [x] T4 Tests de fusion des lieux (D1, D2)
 - [x] T5 Tests de fusion des stations (D3)
 - [x] T6 Tests de densité (D4)
-- [ ] T7 e2e de la nouvelle interface : recherche, fiche, enregistrer
+- [x] T7 e2e de la nouvelle interface : recherche, fiche, enregistrer
 - [ ] T8 e2e : itinéraire + guidage
 - [ ] T9 e2e : hors ligne, randonnée, transports, réglages
 - [ ] T10 Petit écran (320 px), paysage, ordinateur, thème sombre
@@ -72,13 +72,13 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 
 ## Check-list 2 — CODE
 - [x] C1 `fw/` : signaux + éléments réactifs + composants avec nettoyage automatique
-- [ ] C2 `fw/` : pile d'écrans (bouton retour) — FAIT (`fw/router.ts`) ; feuille à crans — à faire
+- [x] C2 `fw/` : pile d'écrans (`fw/router.ts`) et feuille à crans (`fw/sheet.ts`)
 - [x] C3 `map/` : un seul « Paris » — toucher le nom du fond ouvre la fiche Wikipédia (D1)
 - [x] C4 `map/` : monuments fusionnés avec les lieux OSM (D2)
 - [x] C5 `map/` : une station = un point (D3)
 - [x] C6 `map/` : densité maîtrisée selon le zoom et le mode (D4)
-- [ ] C7 Nouvelle coquille : recherche, actions, style neuf (clair/sombre)
-- [ ] C8 Fonctions : recherche, catégories, résultats, fiche lieu
+- [x] C7 Nouvelle coquille : recherche, actions, style neuf (clair/sombre)
+- [x] C8 Fonctions : recherche, catégories, résultats, fiche lieu
 - [ ] C9 Fonctions : itinéraire et guidage
 - [ ] C10 Fonctions : enregistrés, voiture, réglages, calques
 - [ ] C11 Fonctions : hors ligne, randonnée, transports, position
@@ -96,3 +96,6 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - 2026-12-30 — Lecture du code, branche créée, cette check-list écrite. Prochaine étape : T1/T2 puis C1.
 - 2026-12-30 — e2e existant : 18/18 OK. `fw/` écrit (6 tests). Prochaine étape : C3 à C6 (anti-doublons).
 - 2026-12-30 — D1 à D4 corrigés (`src/map-rules/`), déjà actifs dans l'interface actuelle. 147 tests + 18 e2e OK. « ☑ simulé » = à confirmer avec les vraies tuiles (voir T12). Prochaine étape : C7 (nouvelle coquille `src/app/`, page `next.html`).
+- 2026-12-30 — C2, C7, C8 et T7 : nouvelle interface dans `src/app/`, page `next.html` (l'ancienne reste sur `index.html`). 148 tests + 22 e2e OK (fournisseurs simulés). Corrigé au passage : le service worker aurait servi `index.html` à la place de `next.html` ; le routeur gardait une entrée par écran affiché. Icônes, retour tactile, historique, enregistrement et marges de carte sont sortis de `src/ui/` pour être partagés.
+  Pas encore dans `next.html` : itinéraire (C9), enregistrés, voiture, réglages, calques (C10), hors ligne, rando, transports (C11). La fiche n'a donc pas de bouton « Itinéraire ».
+  Prochaine étape : C9. Restent aussi T2 (captures « avant ») et T12 (vrai iPhone).

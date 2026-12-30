@@ -1,5 +1,5 @@
 import { h } from '../../dom';
-import { haptic } from '../haptics';
+import { haptic } from '../../haptics';
 import { iconButton } from './button';
 
 /** En-tête d'un panneau : retour éventuel, titre (et ce qui va dessous), fermer. */
