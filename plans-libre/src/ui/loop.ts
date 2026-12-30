@@ -8,7 +8,7 @@ import { prefs } from '../prefs';
 import { formatDistance, formatDuration } from '../routing';
 import { hikeSeconds } from '../hike/stats';
 import type { LonLat } from '../routing';
-import { button, iconButton, segmented, toggle } from './kit';
+import { actions, badge, button, header, note, row, segmented, toggle } from './kit';
 import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
 import { haptic } from './haptics';
@@ -40,29 +40,24 @@ export function showLoop() {
       mode === 'bicycle' ? { label: 'Durée estimée', seconds: l.seconds } : undefined);
   };
 
-  const card = (l: Loop, i: number) => {
-    const number = h('span', { className: 'line-badge', textContent: String(i + 1) });
-    number.style.background = TRAIL_COLORS[i % TRAIL_COLORS.length]!;
-    number.style.color = '#fff';
-    return h('button', { type: 'button', className: 'row transit-row', onclick: () => open(i) }, number,
-      h('span', { className: 'row-text' },
-        h('span', { className: 'row-title', textContent: `${formatDistance(l.meters, prefs.units)} · ${formatDuration(duration(l))}` }),
-        h('span', { className: 'muted', textContent: [l.up !== null ? `montée ${l.up} m` : 'montée inconnue',
-          l.repeated < 0.05 ? 'vraie boucle' : `${Math.round(l.repeated * 100)} % en aller-retour`].join(' · ') })));
-  };
+  const card = (l: Loop, i: number) => row(badge(String(i + 1), TRAIL_COLORS[i % TRAIL_COLORS.length]!),
+    `${formatDistance(l.meters, prefs.units)} · ${formatDuration(duration(l))}`,
+    [l.up !== null ? `montée ${l.up} m` : 'montée inconnue',
+      l.repeated < 0.05 ? 'vraie boucle' : `${Math.round(l.repeated * 100)} % en aller-retour`].join(' · '),
+    () => open(i));
 
   const render = () => {
     openSheet([
-      h('p', { className: 'muted pad', textContent: start ? 'Départ : le point choisi (touchez la carte pour le déplacer).'
-        : lastFix ? 'Départ : votre position. Touchez la carte pour partir d’ailleurs.' : 'Touchez la carte pour choisir le départ.' }),
-      start ? h('div', { className: 'chips' }, button('Partir de ma position', () => { start = null; startWatching(); mark(); render(); }, { icon: 'locate' })) : null,
-      h('div', { className: 'chips' }, button(busy ? 'Recherche…' : loops.length ? 'Proposer d’autres boucles' : 'Proposer des boucles', () => void compute(), { icon: 'walk', kind: 'primary wide' })),
-      message ? h('p', { className: 'muted pad', role: 'status', textContent: message }) : null,
+      note(start ? 'Départ : le point choisi (touchez la carte pour le déplacer).'
+        : lastFix ? 'Départ : votre position. Touchez la carte pour partir d’ailleurs.' : 'Touchez la carte pour choisir le départ.'),
+      start ? actions([button('Partir de ma position', () => { start = null; startWatching(); mark(); render(); }, { icon: 'locate' })]) : null,
+      button(busy ? 'Recherche…' : loops.length ? 'Proposer d’autres boucles' : 'Proposer des boucles', () => void compute(), { icon: 'walk', variant: 'primary', block: true }),
+      message ? note(message, { live: true }) : null,
       ...loops.map(card),
       segmented('Moyen', [['pedestrian', 'À pied'], ['bicycle', 'À vélo']], mode, (v) => { mode = v; }),
       segmented('Distance', (['3', '5', '8', '12', '18', '25'] as const).map((v): [string, string] => [v, `${v} km`]), km, (v) => { km = v; }),
       toggle('Préférer les sentiers', trails, (v) => { trails = v; }, 'Chemins et montées plutôt que les rues, quand c’est possible.'),
-    ], { snap: 'half', peek: 150, header: h('div', { className: 'place-head' }, h('h2', { textContent: 'Boucles' }), iconButton('close', 'Fermer', back, 'round')) });
+    ], { snap: 'half', peek: 150, header: header('Boucles', { onClose: back }) });
   };
 
   const compute = async () => {

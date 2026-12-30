@@ -2,7 +2,7 @@
 import { h } from '../dom';
 import { is3d, set3d } from '../map';
 import { prefs, setPref, type Prefs } from '../prefs';
-import { dialog, segmented } from './kit';
+import { chip, chips, dialog, note, segmented } from './kit';
 import { shadowsOn, toggleShadows } from './shadows';
 import { haptic } from './haptics';
 
@@ -27,8 +27,7 @@ export function showLayers() {
       h('span', { className: `preview ${id}` }), h('span', { textContent: label }));
 
   const tile = (label: string, on: boolean, change: (v: boolean) => void) =>
-    h('button', { type: 'button', className: 'chip', textContent: label, 'aria-pressed': String(on),
-      onclick: () => { haptic('tap'); change(!on); render(); } });
+    chip(label, () => { change(!on); render(); }, { pressed: on });
 
   const pref = (label: string, key: 'satellite' | 'transit' | 'hillshade' | 'buildings3d' | 'globe') =>
     tile(label, prefs[key], (v) => setPref(key, v));
@@ -42,13 +41,13 @@ export function showLayers() {
           for (const [k, v] of Object.entries(PRESETS[id].set)) setPref(k as keyof Prefs, v);
         })),
         card('manuel', 'Manuel', active === 'manuel', () => { manual = true; })),
-      ...(active === 'satellite' ? [h('p', { className: 'muted pad', textContent: 'Monde entier en vue large. Photos détaillées en France, en Espagne, en Suisse et aux États-Unis ; ailleurs, la carte reprend quand on s’approche.' })] : []),
-      ...(active === 'transports' ? [h('p', { className: 'muted pad', textContent: 'Lignes aux couleurs du réseau (bus en zoomant). Touchez un arrêt pour voir les prochains passages.' })] : []),
+      ...(active === 'satellite' ? [note('Monde entier en vue large. Photos détaillées en France, en Espagne, en Suisse et aux États-Unis ; ailleurs, la carte reprend quand on s’approche.')] : []),
+      ...(active === 'transports' ? [note('Lignes aux couleurs du réseau (bus en zoomant). Touchez un arrêt pour voir les prochains passages.')] : []),
       ...(manual || active === 'manuel' ? [
-        h('div', { className: 'chips tiles' },
+        chips([
           pref('Satellite', 'satellite'), pref('Transports', 'transit'), pref('Relief', 'hillshade'),
           tile('Vue 3D', is3d, (v) => set3d(v)), pref('Bâtiments en relief', 'buildings3d'), pref('Terre ronde', 'globe'),
-          tile('Soleil et ombres', shadowsOn(), toggleShadows)),
+          tile('Soleil et ombres', shadowsOn(), toggleShadows)], { solid: true }),
         segmented('Couleurs', [['auto', 'Auto'], ['vif', 'Vif'], ['doux', 'Doux'], ['sombre', 'Sombre'], ['contraste', 'Contraste']], prefs.mapStyle, (v) => setPref('mapStyle', v)),
         segmented('Lieux affichés', [['aucun', 'Aucun'], ['peu', 'Peu'], ['beaucoup', 'Beaucoup']], prefs.poi, (v) => setPref('poi', v)),
       ] : []));

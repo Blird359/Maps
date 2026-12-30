@@ -8,8 +8,8 @@ import { distance } from '../geo';
 import { lastFix } from '../location';
 import { formatDistance } from '../routing';
 import type { Place } from '../place';
-import { icon, svg } from './icons';
-import { row } from './kit';
+import { svg } from './icons';
+import { heading, iconButton, note, row, tileGrid } from './kit';
 import { haptic } from './haptics';
 import { back, push } from './nav-stack';
 
@@ -35,7 +35,7 @@ export function openSearch(opts: { title?: string; pick?: (p: Place | 'me') => v
   const input = h('input', { id: 'search', type: 'search', placeholder: opts.title ?? 'Rechercher ici', autocomplete: 'off', enterKeyHint: 'search', 'aria-label': 'Rechercher' });
   const results = h('div', { className: 'search-results' });
   const form = h('form', { className: 'search-bar', role: 'search' },
-    h('button', { type: 'button', className: 'icon-btn', 'aria-label': 'Retour', onclick: back }, icon('back')), input);
+    iconButton('back', 'Retour', back), input);
   const page = $('search-page');
   let controller: AbortController | null = null;
   let timer: number | undefined;
@@ -50,8 +50,7 @@ export function openSearch(opts: { title?: string; pick?: (p: Place | 'me') => v
   const distanceTo = (p: Place) => (lastFix ? `${formatDistance(distance([lastFix.lon, lastFix.lat], [p.lon, p.lat]), prefs.units)} · ` : '');
   const placeRow = (p: Place, iconName: 'pin' | 'history' | 'home' | 'work' | 'bookmark', title = p.name) =>
     row(iconName, title, distanceTo(p) + (p.detail ?? ''), () => choose(p));
-  const catRow = (c: Category) => h('button', { type: 'button', className: 'row', onclick: () => { input.blur(); handlers.category(c); } },
-    catBadge(c), h('span', { className: 'row-text' }, h('span', { className: 'row-title', textContent: c.label }), h('span', { className: 'muted', textContent: 'Chercher à proximité' })));
+  const catRow = (c: Category) => row(catBadge(c), c.label, 'Chercher à proximité', () => { input.blur(); handlers.category(c); });
 
   const special = (name: string): Place | undefined => {
     const f = folders.find((x) => x.name === name)?.features.find((x) => x.geometry.type === 'Point');
@@ -68,11 +67,10 @@ export function openSearch(opts: { title?: string; pick?: (p: Place | 'me') => v
     const history = prefs.history ? recent() : [];
     results.replaceChildren(
       ...(opts.pick ? [row('navigation', 'Votre position', null, () => opts.pick!('me'))] : [
-        h('div', { className: 'cat-grid' }, ...CATEGORIES.map((c) => h('button', { type: 'button', onclick: () => handlers.category(c) },
-          catBadge(c), h('span', { textContent: c.label })))),
+        tileGrid(CATEGORIES.map((c) => ({ label: c.label, picture: catBadge(c), onClick: () => handlers.category(c) }))),
       ]),
       ...shortcuts.filter((x): x is HTMLDivElement => !!x),
-      ...(history.length ? [h('h3', { textContent: 'Récents' }), ...history.map((p) => placeRow(p, 'history'))] : []),
+      ...(history.length ? [heading('Récents'), ...history.map((p) => placeRow(p, 'history'))] : []),
     );
   };
 
@@ -90,11 +88,11 @@ export function openSearch(opts: { title?: string; pick?: (p: Place | 'me') => v
     controller = new AbortController();
     try {
       found = await photon(q, map.getCenter(), map.getZoom(), controller.signal);
-      show(...(found.length ? found.map((p) => placeRow(p, 'pin')) : cats.length ? [] : [h('p', { className: 'muted pad', textContent: 'Aucun résultat.' })]),
-        h('p', { className: 'muted pad', textContent: 'Recherche : Photon, données © contributeurs OpenStreetMap.' }));
+      show(...(found.length ? found.map((p) => placeRow(p, 'pin')) : cats.length ? [] : [note('Aucun résultat.')]),
+        note('Recherche : Photon, données © contributeurs OpenStreetMap.'));
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      show(h('p', { className: 'muted pad', textContent: navigator.onLine ? (e as Error).message : 'Recherche indisponible hors connexion.' }));
+      show(note(navigator.onLine ? (e as Error).message : 'Recherche indisponible hors connexion.'));
     }
   };
 

@@ -5,7 +5,7 @@ import { map, onStyle, styleReady } from '../map';
 import { onPrefs, prefs } from '../prefs';
 import { fetchNetwork, MODE_LABEL, textOn, type BBox, type Line, type Network } from '../transit/lines';
 import { fetchDepartures, fetchStops, groupDepartures, waitLabel, type TransitStop } from '../transit/times';
-import { button, dialog, row } from './kit';
+import { actions, badge, button, dialog, infoRow, note, noteWith, row } from './kit';
 import { haptic } from './haptics';
 
 const MIN_LINES = 10.5, MIN_BUS = 13.5, MIN_STOPS = 13.5;
@@ -17,7 +17,7 @@ let selected: string | null = null;
 let lineRequest: AbortController | null = null;
 let stopRequest: AbortController | null = null;
 let timer: number | undefined;
-let chip: HTMLButtonElement | null = null;
+let lineChip: HTMLButtonElement | null = null;
 let lastError = 0;
 let retryAfter = 0; // après un échec, on ne relance pas les serveurs à chaque geste
 
@@ -69,56 +69,44 @@ function paint() {
 
 function showChip() {
   const on = active() && network.lines.length > 0 && map.getZoom() >= MIN_LINES;
-  if (!on) { chip?.remove(); chip = null; return; }
-  if (!chip) {
-    chip = h('button', { type: 'button', className: 'transit-chip', onclick: showLines });
-    document.body.append(chip);
+  if (!on) { lineChip?.remove(); lineChip = null; return; }
+  if (!lineChip) {
+    lineChip = h('button', { type: 'button', className: 'transit-chip', onclick: showLines });
+    document.body.append(lineChip);
   }
   const one = selected && network.lines.find((l) => l.id === selected);
-  chip.textContent = one ? `Ligne ${one.ref} · tout revoir` : `${network.lines.length} ligne${network.lines.length > 1 ? 's' : ''} ici`;
+  lineChip.textContent = one ? `Ligne ${one.ref} · tout revoir` : `${network.lines.length} ligne${network.lines.length > 1 ? 's' : ''} ici`;
 }
-
-const badge = (ref: string, color: string, text = textOn(color)) => {
-  const el = h('span', { className: 'line-badge', textContent: ref });
-  el.style.background = color;
-  el.style.color = text;
-  return el;
-};
 
 function showLines() {
   if (selected) { selected = null; paint(); showChip(); return; }
   const pick = (l: Line) => { d.close(); selected = l.id; haptic('tap'); paint(); showChip(); };
   const d = dialog('Lignes dans ce secteur',
-    ...network.lines.map((l) => h('button', { type: 'button', className: 'row transit-row', onclick: () => pick(l) },
-      badge(l.ref, l.color), h('span', { className: 'row-text' }, h('span', { className: 'row-title', textContent: l.name }),
-        h('span', { className: 'muted', textContent: MODE_LABEL[l.mode] ?? l.mode })))),
-    map.getZoom() < MIN_BUS ? h('p', { className: 'muted pad', textContent: 'Zoomez pour voir aussi les bus.' }) : null,
-    h('p', { className: 'muted pad', textContent: 'Tracés et couleurs : OpenStreetMap.' }));
+    ...network.lines.map((l) => row(badge(l.ref, l.color, textOn(l.color)), l.name, MODE_LABEL[l.mode] ?? l.mode, () => pick(l))),
+    map.getZoom() < MIN_BUS ? note('Zoomez pour voir aussi les bus.') : null,
+    note('Tracés et couleurs : OpenStreetMap.'));
 }
 
 export function showDepartures(stop: TransitStop) {
-  const list = h('div', {}, h('p', { className: 'muted pad', role: 'status', textContent: 'Chargement des horaires…' }));
+  const list = h('div', {}, note('Chargement des horaires…', { live: true }));
   const controller = new AbortController();
-  const source = h('p', { className: 'muted pad' }, 'Horaires : ',
-    h('a', { href: 'https://transitous.org/sources/', target: '_blank', rel: 'noopener', textContent: 'Transitous et les réseaux' }), '.');
+  const source = noteWith('Horaires : ', h('a', { href: 'https://transitous.org/sources/', target: '_blank', rel: 'noopener', textContent: 'Transitous et les réseaux' }), '.');
   const load = async () => {
     try {
       const departures = await fetchDepartures(stop.id, controller.signal);
-      if (!departures.length) return list.replaceChildren(h('p', { className: 'muted pad', textContent: 'Aucun passage prévu connu pour cet arrêt.' }));
+      if (!departures.length) return list.replaceChildren(note('Aucun passage prévu connu pour cet arrêt.'));
       list.replaceChildren(...groupDepartures(departures).map((group) => {
         const first = group[0]!;
         const delay = Math.round((first.time.getTime() - first.scheduled.getTime()) / 60_000);
         const status = first.cancelled ? 'supprimé' : !first.realTime ? 'horaire théorique' : delay ? `en direct, ${delay > 0 ? '+' : ''}${delay} min` : 'en direct, à l’heure';
-        return h('div', { className: 'row transit-row' }, badge(first.line, first.color, first.textColor),
-          h('span', { className: 'row-text' }, h('span', { className: 'row-title', textContent: first.headsign }),
-            h('span', { className: 'muted', textContent: [status, first.track ? `voie ${first.track}` : null].filter(Boolean).join(' · ') })),
+        return infoRow(badge(first.line, first.color, first.textColor), first.headsign, [status, first.track ? `voie ${first.track}` : null].filter(Boolean).join(' · '),
           h('span', { className: 'waits' }, ...group.map((d) => h('span', { textContent: waitLabel(d), className: d.cancelled ? 'cancelled' : d.realTime ? 'live' : '' }))));
       }));
     } catch (e) {
-      if (!controller.signal.aborted) list.replaceChildren(h('p', { className: 'muted pad', role: 'status', textContent: (e as Error).message }));
+      if (!controller.signal.aborted) list.replaceChildren(note((e as Error).message, { live: true }));
     }
   };
-  dialog(stop.name, list, h('div', { className: 'chips' }, button('Actualiser', () => void load(), { icon: 'history' })), source);
+  dialog(stop.name, list, actions([button('Actualiser', () => void load(), { icon: 'history' })]), source);
   void load();
 }
 

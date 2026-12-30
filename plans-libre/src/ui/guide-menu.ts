@@ -6,15 +6,15 @@ import { prefs, setPref } from '../prefs';
 import { distances } from '../eta';
 import { findStops, STOP_KINDS, type Stop } from '../daily/stops';
 import { CATEGORIES } from '../categories';
-import { maneuverIcon, maneuverIconSvg } from '../maneuver';
 import type { Place } from '../place';
-import { button, dialog, row, toggle } from './kit';
+import { actions, button, dialog, note, row, step, toggle } from './kit';
 import { positionMessage, shareText } from './safety';
 
 export interface GuideContext {
   destination: Place; mode: Mode; route: Route; stop: Place | null;
   /** Temps et distance restants, distance déjà parcourue sur le tracé. */
   seconds: number; meters: number; along: number;
+  arrived: boolean;
   options: RouteOptions;
   overview(): void; toggleVoice(): void; changeStop(stop: Place | null): void; reroute(): void; parkHere(): void; quit(): void;
 }
@@ -34,43 +34,44 @@ export function ahead(route: Route, along: number): Route {
 
 export function showGuideMenu(c: GuideContext) {
   const content = h('div', {});
-  const d = dialog(`Arrivée vers ${clock(new Date(Date.now() + c.seconds * 1000))}`, content);
+  const { arrived } = c;
+  const d = dialog(arrived ? 'Vous êtes arrivé' : `Arrivée vers ${clock(new Date(Date.now() + c.seconds * 1000))}`, content);
   const act = (fn: () => void) => () => { d.close(); fn(); };
-  const message = () => etaMessage(c.destination.name, c.seconds, c.meters);
+  const message = () => (arrived ? `Je suis arrivé à ${c.destination.name}.` : etaMessage(c.destination.name, c.seconds, c.meters));
   const withPosition = () => (lastFix ? `${message()}\n${positionMessage(lastFix.lat, lastFix.lon, lastFix.accuracy, new Date(lastFix.time))}` : message());
+  const what = arrived ? 'Prévenir que je suis arrivé' : 'Envoyer l’heure d’arrivée';
 
+  // Une fois arrivé, seuls les gestes qui ont encore un sens restent proposés.
   const main = () => content.replaceChildren(...[
-    h('p', { className: 'muted pad', textContent: `${c.destination.name} · ${formatDuration(c.seconds)} · ${formatDistance(c.meters, prefs.units)}` }),
-    row('share', 'Envoyer l’heure d’arrivée', null, act(() => void shareText(message()))),
-    row('share', 'Envoyer l’heure d’arrivée et ma position', null, act(() => void shareText(withPosition()))),
-    h('div', { className: 'chips' }, h('a', { className: 'btn', href: `sms:?&body=${encodeURIComponent(message())}`, textContent: 'Par SMS' })),
-    c.stop ? row('close', `Retirer l’arrêt : ${c.stop.name}`, null, act(() => c.changeStop(null)))
+    note(arrived ? c.destination.name : `${c.destination.name} · ${formatDuration(c.seconds)} · ${formatDistance(c.meters, prefs.units)}`),
+    row('share', what, null, act(() => void shareText(message()))),
+    row('share', `${what} avec ma position`, null, act(() => void shareText(withPosition()))),
+    row('phone', 'Par SMS', null, act(() => { location.href = `sms:?&body=${encodeURIComponent(message())}`; })),
+    arrived ? null : c.stop ? row('close', `Retirer l’arrêt : ${c.stop.name}`, null, act(() => c.changeStop(null)))
       : prefs.routeSearch ? row('plus', 'Ajouter un arrêt', 'Carburant, toilettes, boulangerie', stops) : null,
-    row('route', 'Voir tout le trajet', null, act(c.overview)),
-    row('walk', 'Étapes restantes', null, steps),
-    row(prefs.voice ? 'mute' : 'volume', prefs.voice ? 'Couper la voix' : 'Activer la voix', null, act(c.toggleVoice)),
-    c.mode === 'auto' ? toggle('Éviter les péages', prefs.avoidTolls, (v) => { setPref('avoidTolls', v); d.close(); c.reroute(); }) : null,
-    c.mode === 'auto' ? toggle('Éviter les autoroutes', prefs.avoidHighways, (v) => { setPref('avoidHighways', v); d.close(); c.reroute(); }) : null,
-    row('navigation', 'Recalculer l’itinéraire', null, act(c.reroute)),
+    arrived ? null : row('route', 'Voir tout le trajet', null, act(c.overview)),
+    arrived ? null : row('walk', 'Étapes restantes', null, steps),
+    arrived ? null : row(prefs.voice ? 'mute' : 'volume', prefs.voice ? 'Couper la voix' : 'Activer la voix', null, act(c.toggleVoice)),
+    !arrived && c.mode === 'auto' ? toggle('Éviter les péages', prefs.avoidTolls, (v) => { setPref('avoidTolls', v); d.close(); c.reroute(); }) : null,
+    !arrived && c.mode === 'auto' ? toggle('Éviter les autoroutes', prefs.avoidHighways, (v) => { setPref('avoidHighways', v); d.close(); c.reroute(); }) : null,
+    arrived ? null : row('navigation', 'Recalculer l’itinéraire', null, act(c.reroute)),
     c.mode === 'auto' ? row('car', 'Ma voiture est garée ici', null, act(c.parkHere)) : null,
-    button('Quitter le guidage', act(c.quit), { kind: 'danger wide', icon: 'close' }),
+    button('Quitter le guidage', act(c.quit), { variant: 'danger', block: true, icon: 'close' }),
   ].filter((n): n is Exclude<typeof n, null> => !!n));
 
-  const back = () => button('Retour', main, { icon: 'back' });
+  const back = () => actions([button('Retour', main, { icon: 'back' })]);
 
   const steps = () => {
     const at = distances(c.route.coords);
     const next = c.route.maneuvers.filter((m) => at[m.index]! > c.along + 8);
-    content.replaceChildren(back(), ...next.map((m) => h('div', { className: 'step' },
-      h('span', { className: 'icon', innerHTML: maneuverIconSvg(maneuverIcon(m.instruction)) }),
-      h('span', { textContent: `${formatDistance(at[m.index]! - c.along, prefs.units)} · ${m.instruction}` }))));
+    content.replaceChildren(back(), ...next.map((m) => step(m.instruction, formatDistance(at[m.index]! - c.along, prefs.units))));
   };
 
   const stops = () => {
     const controller = new AbortController();
     const list = h('div', {});
     const load = async (kind: string) => {
-      const say = (text: string) => list.replaceChildren(h('p', { className: 'muted pad', role: 'status', textContent: text }));
+      const say = (text: string) => list.replaceChildren(note(text, { live: true }));
       say('Recherche devant vous…');
       try {
         const found = await findStops(kind, ahead(c.route, c.along), controller.signal);
@@ -83,8 +84,7 @@ export function showGuideMenu(c: GuideContext) {
         else toast('Recherche annulée.');
       }
     };
-    content.replaceChildren(back(), h('div', { className: 'chips' },
-      ...STOP_KINDS.map((id) => button(CATEGORIES.find((k) => k.id === id)!.label, () => void load(id)))), list);
+    content.replaceChildren(back(), actions(STOP_KINDS.map((id) => button(CATEGORIES.find((k) => k.id === id)!.label, () => void load(id)))), list);
   };
   main();
 }

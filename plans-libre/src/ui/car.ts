@@ -4,7 +4,7 @@ import { h, toast } from '../dom';
 import { map } from '../map';
 import { lastFix, startWatching } from '../location';
 import { car, elapsed, saveCar, shrink, type Car } from '../daily/car';
-import { button, dialog } from './kit';
+import { actions, button, dialog, fileButton, note, textField } from './kit';
 import { showDirections } from './directions';
 import { haptic } from './haptics';
 
@@ -32,23 +32,19 @@ export function showCar() {
   if (!c) {
     startWatching();
     const d = dialog('Ma voiture',
-      h('p', { className: 'muted', textContent: 'Mémorisez votre place en sortant de la voiture. En parking souterrain, faites un appui long sur la carte puis « Voiture ici ».' }),
+      note('Mémorisez votre place en sortant de la voiture. En parking souterrain, faites un appui long sur la carte puis « Voiture ici ».'),
       button('Mémoriser ma place', () => {
         if (!lastFix) return toast('Position en cours de recherche, réessayez dans un instant.');
         d.close();
         parkAt(lastFix.lon, lastFix.lat, lastFix.accuracy);
-      }, { icon: 'locate', kind: 'primary' }));
+      }, { icon: 'locate', variant: 'primary', block: true }));
     return;
   }
   const update = (patch: Partial<Car>) => saveCar({ ...car()!, ...patch });
-  const since = h('p', { className: 'status', textContent: `Garée depuis ${elapsed(c.time)}${c.accuracy ? ` · position à ±${Math.round(c.accuracy)} m` : ''}` });
-  const note = h('textarea', { className: 'note', rows: 2, value: c.note ?? '', placeholder: 'Étage, allée, place…', 'aria-label': 'Note' });
-  note.onchange = () => { update({ note: note.value.trim() || undefined }); };
+  const since = note(`Garée depuis ${elapsed(c.time)}${c.accuracy ? ` · position à ±${Math.round(c.accuracy)} m` : ''}`, { strong: true });
+  const memo = textField('Note', c.note ?? '', (v) => update({ note: v || undefined }), { type: 'multiline', placeholder: 'Étage, allée, place…' });
   const image = h('img', { className: 'car-photo', alt: 'Photo de la place', hidden: !c.photo, src: c.photo ?? '' });
-  const input = h('input', { type: 'file', accept: 'image/*' });
-  input.setAttribute('capture', 'environment');
-  input.onchange = async () => {
-    const file = input.files?.[0];
+  const takePhoto = async ([file]: File[]) => {
     if (!file) return;
     try {
       const photo = await shrink(file);
@@ -57,9 +53,9 @@ export function showCar() {
       image.hidden = false;
     } catch { toast('Impossible d’enregistrer la photo.'); }
   };
-  const d = dialog('Ma voiture', since, note, image,
-    h('div', { className: 'chips' },
-      button('Y aller à pied', () => { d.close(); showDirections({ lon: c.lon, lat: c.lat, name: 'Ma voiture' }, false, 'pedestrian'); }, { icon: 'walk', kind: 'primary' }),
-      h('label', { className: 'btn file' }, h('span', { textContent: 'Photo' }), input),
-      button('Oublier la place', () => { saveCar(null); drawCar(); d.close(); }, { icon: 'trash', kind: 'danger' })));
+  const d = dialog('Ma voiture', since, memo, image,
+    button('Y aller à pied', () => { d.close(); showDirections({ lon: c.lon, lat: c.lat, name: 'Ma voiture' }, false, 'pedestrian'); }, { icon: 'walk', variant: 'primary', block: true }),
+    actions([
+      fileButton('Photo', (files) => void takePhoto(files), { accept: 'image/*', capture: true }),
+      button('Oublier la place', () => { saveCar(null); drawCar(); d.close(); }, { icon: 'trash', variant: 'danger' })]));
 }

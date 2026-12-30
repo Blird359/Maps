@@ -33,7 +33,8 @@ export function createTracker(route: Route) {
     const next = route.maneuvers.find((m) => (at[m.index] ?? total) > along + 8) ?? route.maneuvers[route.maneuvers.length - 1]!;
     return {
       offRoute, remaining,
-      seconds: Math.max(0, end - timeAt(at, times, along)),
+      // Déjà sur place (y compris un trajet de longueur nulle) : plus rien à attendre.
+      seconds: remaining < 1 ? 0 : Math.max(0, end - timeAt(at, times, along)),
       along, planned: timeAt(at, times, along),
       instruction: next.instruction,
       toManeuver: Math.max(0, (at[next.index] ?? total) - along),

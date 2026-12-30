@@ -17,9 +17,10 @@ async function run(name, options, fn) {
     assert.deepEqual(errors, []);
     console.log('✓', name);
   } catch (e) {
-    await env.page.screenshot({ path: 'shots/echec.png' });
-    if (env.errors.length) console.log(env.errors);
-    throw e;
+    // On note l'échec et on continue : un parcours cassé ne doit pas cacher les suivants.
+    process.exitCode = 1;
+    await env.page.screenshot({ path: `shots/echec-${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png` });
+    console.log('✗', name, '\n', e.message, env.errors);
   } finally { await env.close(); }
 }
 const HERE = '#16.3/28.4636/-16.2518';
@@ -54,6 +55,7 @@ await run('recherche, enregistrer, liste', {}, async ({ page, url }) => {
   await page.goto(url + HERE);
   await settle(page, 2000);
   await page.click('#search-open');
+  await settle(page, 700);
   await shot(page, '04-recherche');
   await page.fill('#search', 'chauss');
   await page.getByRole('button', { name: /Chaussures/ }).first().waitFor();
@@ -339,6 +341,7 @@ await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async (
   await page.reload();
   await settle(page, 2000);
   await chips.getByRole('button', { name: 'Autour de moi' }).dispatchEvent('click');
+  await settle(page, 700);
   await shot(page, '29-autour');
   await page.locator('.dialog').getByRole('button', { name: 'Fontaines' }).click();
   await page.locator('.result').first().waitFor();
@@ -373,7 +376,7 @@ await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page
   await page.getByRole('button', { name: /Proposer d’autres boucles/ }).waitFor({ timeout: 60_000 });
   await settle(page);
   await shot(page, '31-boucles');
-  await page.locator('#sheet .transit-row').first().dispatchEvent('click');
+  await page.locator('#sheet .row:has(.line-badge)').first().dispatchEvent('click');
   await page.getByRole('heading', { name: /Boucle 1/ }).waitFor();
   await settle(page);
   await shot(page, '31b-boucle');
@@ -468,11 +471,12 @@ await run('transports : lignes en couleur et horaires', {}, async ({ page, conte
   await page.mouse.click(at.x, at.y);
   await page.getByText(/Intercambiador/).first().waitFor();
   await page.getByText(/en direct/).first().waitFor();
+  await settle(page, 700);
   await shot(page, '42-horaires');
 });
 
 await run('options du trajet', {}, async ({ page, context, url }) => {
-  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 6 });
   await page.addInitScript(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d.text); }; });
   await page.goto(url + '#16/28.4640/-16.2515');
   await settle(page, 2000);
@@ -486,6 +490,13 @@ await run('options du trajet', {}, async ({ page, context, url }) => {
   await shot(page, '43-options');
   await page.getByRole('button', { name: 'Envoyer l’heure d’arrivée', exact: true }).click();
   assert.match((await page.evaluate(() => window.__shared))[0], /J’arrive à .* vers/);
+  // Sur place, le menu ne propose plus que ce qui a encore un sens.
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.getByRole('button', { name: 'Options du trajet' }).filter({ hasText: 'Arrivé' }).click({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Prévenir que je suis arrivé', exact: true }).waitFor();
+  assert.equal(await page.locator('.dialog').getByText('Recalculer l’itinéraire').count(), 0);
+  await settle(page, 600);
+  await shot(page, '43b-arrive');
 });
 
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {

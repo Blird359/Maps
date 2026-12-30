@@ -9,7 +9,7 @@ import { formatDistance } from '../routing';
 import { prefs } from '../prefs';
 import type { Category } from '../categories';
 import type { Place } from '../place';
-import { button, iconButton } from './kit';
+import { button, chip, chips, header, note, plural, resultRow } from './kit';
 import { openSheet, sheetPadding } from './sheet';
 import { current, back, push } from './nav-stack';
 import { showPlace } from './place';
@@ -41,21 +41,17 @@ export function showResults(cat: Category) {
       const el = h('button', { type: 'button', className: `result-pin${grey.has(p) ? ' grey' : ''}`, 'aria-label': p.name, onclick: (e: Event) => { e.stopPropagation(); showPlace(p); } }, catBadge(cat));
       return new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
     });
-    const filter = h('button', { type: 'button', className: 'chip', textContent: 'Ouvert maintenant', 'aria-pressed': String(openOnly),
-      onclick: () => { openOnly = !openOnly; haptic('tap'); render(false); } });
+    const filter = chip('Ouvert maintenant', () => { openOnly = !openOnly; render(false); }, { pressed: openOnly });
     openSheet([
-      h('div', { className: 'chips scroll-x' }, filter, ...CRITERIA.map((c) => h('button', { type: 'button', className: 'chip', textContent: c.label, 'aria-pressed': String(wanted.has(c.id)),
-        onclick: () => { if (!wanted.delete(c.id)) wanted.add(c.id); haptic('tap'); render(false); } }))),
-      wanted.size ? h('p', { className: 'muted pad', role: 'status', textContent: `${groups.yes.length} Oui · ${groups.unknown.length} à vérifier (en gris)${groups.no.length ? ` · ${groups.no.length} Non masqué(s)` : ''}. Source : OpenStreetMap.` }) : null,
-      list.length ? null : h('p', { className: 'muted pad', role: 'status', textContent: message || 'Aucun lieu ne correspond ici. Déplacez la carte puis relancez.' }),
+      chips([filter, ...CRITERIA.map((c) => chip(c.label, () => { if (!wanted.delete(c.id)) wanted.add(c.id); render(false); }, { pressed: wanted.has(c.id) }))], { scroll: true }),
+      wanted.size ? note(`${groups.yes.length} Oui · ${groups.unknown.length} à vérifier (en gris)${groups.no.length ? ` · ${plural(groups.no.length, 'Non masqué', 'Non masqués')}` : ''}. Source : OpenStreetMap.`, { live: true }) : null,
+      list.length ? null : note(message || 'Aucun lieu ne correspond ici. Déplacez la carte puis relancez.', { live: true }),
       ...list.map((p) => {
         const state = openState(p.tags?.opening_hours);
-        return h('button', { type: 'button', className: `result${grey.has(p) ? ' grey' : ''}`, onclick: () => showPlace(p) },
-          h('span', { className: 'row-title', textContent: p.name }),
-          h('span', { className: 'muted', textContent: [formatDistance(distance(from, [p.lon, p.lat]), prefs.units), p.detail, p.tags?.cuisine?.replace(/[;_]/g, ' ')].filter(Boolean).join(' · ') }),
-          state ? h('span', { className: `status ${state.open ? 'open' : 'closed'}`, textContent: state.label }) : null);
+        return resultRow(p.name, [formatDistance(distance(from, [p.lon, p.lat]), prefs.units), p.detail, p.tags?.cuisine?.replace(/[;_]/g, ' ')].filter(Boolean).join(' · '),
+          () => showPlace(p), { dim: grey.has(p), status: state ? { text: state.label, tone: state.open ? 'ok' : 'danger' } : null });
       }),
-    ], { snap: 'half', peek: 110, header: h('div', { className: 'place-head' }, h('h2', { textContent: cat.label }), iconButton('close', 'Fermer', back, 'round')) });
+    ], { snap: 'half', peek: 110, header: header(cat.label, { onClose: back }) });
     if (fit && list.length) {
       const bounds = new LngLatBounds();
       list.slice(0, 20).forEach((p) => bounds.extend([p.lon, p.lat]));
@@ -95,7 +91,7 @@ export function showResults(cat: Category) {
     name: 'results',
     show: () => {
       $('search-label').textContent = cat.label;
-      again.replaceChildren(button('Rechercher dans cette zone', () => void search(false), { icon: 'search' }));
+      again.replaceChildren(button('Rechercher dans cette zone', () => void search(false), { icon: 'search', floating: true }));
       map.on('moveend', moved);
       // Une recherche interrompue (écran quitté trop vite) est relancée.
       if (searched && message !== 'Recherche…') render(false); else void search(true);

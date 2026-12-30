@@ -14,7 +14,7 @@ import { maneuverIcon, maneuverIconSvg } from '../maneuver';
 import { formatDistance } from '../routing';
 import { prefs, setPref } from '../prefs';
 import type { LngLat } from '../geo';
-import { button, dialog } from './kit';
+import { actions, button, dialog, metrics, note, paragraph, row } from './kit';
 import { closeSheet } from './sheet';
 import { push, reset } from './nav-stack';
 import { haptic } from './haptics';
@@ -119,9 +119,9 @@ export function followTrail(name: string, lines: LngLat[][]) {
     return turn && turn.at - state.along < 120 ? { text: turn.text, at: turn.at, in: turn.at - state.along } : null;
   };
 
-  const metric = (label: string, value: string) => h('div', { className: 'metric' }, h('b', { textContent: value }), h('span', { textContent: label }));
+  const metric = (label: string, value: string): [string, string] => [label, value];
   const miles = prefs.units === 'mi';
-  const metrics = () => {
+  const figures = () => {
     const c = climbLeft(), d = left(), seconds = eta();
     return [
       metric('en mouvement', chrono(session.moving)),
@@ -165,20 +165,21 @@ export function followTrail(name: string, lines: LngLat[][]) {
         h('div', { className: 'instr', role: alert ? 'alert' : 'status', textContent: title }),
         h('small', { textContent: [late ? 'Arrivée après le coucher du soleil' : sun ? `coucher du soleil ${clock(sun.sunset)}` : null,
           lastFix ? `GPS ±${Math.round(lastFix.accuracy)} m` : null].filter(Boolean).join(' · ') })));
-    const controls = () => h('div', { className: 'sport-actions' },
-      button(session.paused ? 'Reprendre' : 'Pause', () => { session.pause(!session.paused); haptic('tap'); render(); }, { kind: session.paused ? 'primary' : '' }),
-      button(full ? 'Carte' : 'Grand écran', () => { full = !full; haptic('tap'); render(); }, { aria: 'Chiffres en grand sur fond sombre' }),
-      button('SOS', showSafety, { aria: 'Sécurité et coordonnées' }),
-      button('Options', options),
-      button('Terminer', finish, { kind: 'danger' }));
+    const small = { compact: true } as const;
+    const controls = () => actions([
+      button(session.paused ? 'Reprendre' : 'Pause', () => { session.pause(!session.paused); haptic('tap'); render(); }, { ...small, variant: session.paused ? 'primary' : 'secondary' }),
+      button(full ? 'Carte' : 'Grand écran', () => { full = !full; haptic('tap'); render(); }, { ...small, aria: 'Chiffres en grand sur fond sombre' }),
+      button('SOS', showSafety, { ...small, aria: 'Sécurité et coordonnées' }),
+      button('Options', options, small),
+      button('Terminer', finish, { ...small, variant: 'danger' })]);
     const bottom = $('guide-bottom');
-    bottom.replaceChildren(h('div', { className: 'sport' }, h('div', { className: 'metrics' }, ...metrics().slice(0, free ? 4 : 6)), chart() ?? '', controls()));
+    bottom.replaceChildren(h('div', { className: 'sport' }, metrics(figures().slice(0, free ? 4 : 6)), chart() ?? '', controls()));
     const veil = $('eco');
     veil.hidden = !full;
     veil.classList.toggle('warn', alert);
     veil.replaceChildren(...(full ? [
       h('p', { textContent: `${title} · ${clock(new Date())}` }),
-      h('div', { className: 'metrics big' }, ...metrics()),
+      metrics(figures(), { big: true }),
       ...(session.splits.length ? [h('p', { textContent: session.splits.slice(-3).map((s) => `km ${s.km} : ${chrono(s.seconds)}`).join(' · ') })] : []),
       controls(),
     ] : []));
@@ -187,12 +188,11 @@ export function followTrail(name: string, lines: LngLat[][]) {
   const options = () => {
     const seconds = eta(), d = left();
     const box = dialog('Options de la sortie',
-      h('div', { className: 'chips' },
-        d !== null && seconds !== null ? button('Envoyer l’heure d’arrivée', () => void shareText(etaMessage('la fin du sentier', seconds, d)), { icon: 'share' }) : null,
-        path ? button('Sens inverse', () => { box.close(); reverse(); render(); }, { icon: 'swap' }) : null,
-        button('Voir tout le tracé', () => { box.close(); follow('off'); fitTrail(lines.length ? lines : [session.points]); }, { icon: 'route' }),
-        button(prefs.voice ? 'Couper la voix' : 'Activer la voix', () => { box.close(); setPref('voice', !prefs.voice); if (!prefs.voice) speechSynthesis?.cancel(); }, { icon: prefs.voice ? 'mute' : 'volume' })),
-      ...session.splits.map((s) => h('p', { className: 'muted pad', textContent: `Kilomètre ${s.km} : ${chrono(s.seconds)} · montée ${s.up} m` })));
+      d !== null && seconds !== null ? row('share', 'Envoyer l’heure d’arrivée', null, () => void shareText(etaMessage('la fin du sentier', seconds, d))) : null,
+      path ? row('swap', 'Sens inverse', null, () => { box.close(); reverse(); render(); }) : null,
+      row('route', 'Voir tout le tracé', null, () => { box.close(); follow('off'); fitTrail(lines.length ? lines : [session.points]); }),
+      row(prefs.voice ? 'mute' : 'volume', prefs.voice ? 'Couper la voix' : 'Activer la voix', null, () => { box.close(); setPref('voice', !prefs.voice); if (!prefs.voice) speechSynthesis?.cancel(); }),
+      ...session.splits.map((s) => note(`Kilomètre ${s.km} : ${chrono(s.seconds)} · montée ${s.up} m`)));
   };
 
   const finish = () => {
@@ -206,10 +206,10 @@ export function followTrail(name: string, lines: LngLat[][]) {
       if (done.meters < 50) return;
       const summary = `${formatDistance(done.meters, prefs.units)} en ${chrono(done.moving)}, montée ${done.up} m`;
       dialog('Sortie terminée',
-        h('p', { className: 'pad', textContent: `${summary}. Allure moyenne ${paceLabel((done.moving * 1000) / done.meters, miles)} ${miles ? '/mi' : '/km'}.` }),
-        ...done.splits.map((s) => h('p', { className: 'muted pad', textContent: `Kilomètre ${s.km} : ${chrono(s.seconds)} · montée ${s.up} m` })),
-        h('p', { className: 'muted pad', textContent: saved ? 'Enregistrée dans le carnet.' : 'Non enregistrée : stockage plein.' }),
-        h('div', { className: 'chips' }, button('Partager', () => void shareText(`Ma sortie « ${name} » : ${summary}.`), { icon: 'share' })));
+        paragraph(`${summary}. Allure moyenne ${paceLabel((done.moving * 1000) / done.meters, miles)} ${miles ? '/mi' : '/km'}.`),
+        ...done.splits.map((s) => note(`Kilomètre ${s.km} : ${chrono(s.seconds)} · montée ${s.up} m`)),
+        note(saved ? 'Enregistrée dans le carnet.' : 'Non enregistrée : stockage plein.'),
+        button('Partager', () => void shareText(`Ma sortie « ${name} » : ${summary}.`), { icon: 'share', variant: 'primary', block: true }));
     });
   };
 

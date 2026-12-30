@@ -1,10 +1,10 @@
 // Fournisseurs simulés : permet de tester sans réseau. Les formes d'URL et de réponses
 // suivent les documentations publiques, mais ne prouvent pas le comportement des vrais serveurs.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 const vtpbf = await import('@maplibre/vt-pbf');
 const fixture = (f) => readFileSync(new URL(`../tests/fixtures/${f}`, import.meta.url));
-// Polices SDF facultatives pour les captures d'écran : GLYPHS=/chemin/0-255.pbf
-const glyphs = process.env.GLYPHS && existsSync(process.env.GLYPHS) ? readFileSync(process.env.GLYPHS) : Buffer.alloc(0);
+// Glyphes Noto Sans (licence OFL) : sans eux la carte n'affiche aucun nom.
+let glyphs;
 
 const rect = (x, y, w, h) => [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]];
 const poly = (g, tags = {}) => ({ type: 3, geometry: g, tags });
@@ -45,7 +45,7 @@ export async function mockProviders(context) {
     requests.push(url.href);
     if (url.host === 'tiles.openfreemap.org') {
       if (url.pathname === '/planet') return json(route, { tilejson: '3.0.0', maxzoom: 14, tiles: ['https://tiles.openfreemap.org/planet/v1/{z}/{x}/{y}.pbf'] });
-      if (url.pathname.startsWith('/fonts/')) return send(route, url.pathname.endsWith('0-255.pbf') ? glyphs : Buffer.alloc(0), 'application/x-protobuf');
+      if (url.pathname.startsWith('/fonts/')) return send(route, url.pathname.endsWith('0-255.pbf') ? (glyphs ??= fixture('glyphs.pbf')) : Buffer.alloc(0), 'application/x-protobuf');
       return send(route, tile, 'application/x-protobuf');
     }
     if (url.host === 'tiles.mapterhorn.com') {

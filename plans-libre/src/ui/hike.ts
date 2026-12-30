@@ -11,7 +11,7 @@ import { climb, difficulty, hikeSeconds, lineLength, resample, type Sample } fro
 import { elevations } from '../hike/dem';
 import { sunTimes } from '../hike/sun';
 import { folders } from '../places';
-import { button, iconButton, row, toggle } from './kit';
+import { actions, button, facts, header, heading, note, row, toggle } from './kit';
 import { openSheet } from './sheet';
 import { back, current, push } from './nav-stack';
 import { drawTrail, drawTrails, fitTrail, trailAt } from './trail-map';
@@ -23,7 +23,7 @@ import { showLoop } from './loop';
 import { showTrips } from './trips';
 import { lines, showSaved } from './saved';
 
-const head = (title: string) => h('div', { className: 'place-head' }, h('h2', { textContent: title }), iconButton('close', 'Fermer', back, 'round'));
+const head = (title: string) => header(title, { onClose: back });
 
 export function showHike() {
   let trails: Trail[] = [];
@@ -44,19 +44,19 @@ export function showHike() {
       toggle(label, prefs[key], (v) => setPref(key, v), hint);
     const gpx = folders.filter((f) => f.features.some((x) => x.geometry.type.endsWith('LineString')));
     openSheet([
-      h('div', { className: 'chips' },
-        button('Chercher les sentiers ici', () => void search(), { icon: 'search', kind: 'primary' }),
+      button('Chercher les sentiers ici', () => void search(), { icon: 'search', variant: 'primary', block: true }),
+      actions([
         button('Sécurité', showSafety, { icon: 'shield' }),
         button('Boucles', showLoop, { icon: 'walk' }),
         button('Sortie libre', () => followTrail('Sortie libre', []), { icon: 'navigation' }),
-        button('Carnet', showTrips, { icon: 'history' })),
-      message ? h('p', { className: 'muted pad', role: 'status', textContent: message }) : null,
+        button('Carnet', showTrips, { icon: 'history' })]),
+      message ? note(message, { live: true }) : null,
       ...trails.map((t) => row('walk', t.name, [t.ref, formatDistance(t.lines.reduce((s, l) => s + lineLength(l), 0), prefs.units),
         `à ${formatDistance(trailDistance(t, here()), prefs.units)}`].filter(Boolean).join(' · '), () => open(t))),
-      h('h3', { textContent: 'Vos tracés' }),
+      heading('Vos tracés'),
       ...gpx.map((f) => row('bookmark', f.name, 'Fichier importé', () => showTrail(f.name, lines(f.features)))),
       row('upload', 'Importer un fichier GPX', null, showSaved),
-      h('h3', { textContent: 'Carte de randonnée' }),
+      heading('Carte de randonnée'),
       layer('contourLines', 'Courbes de niveau'),
       layer('slopes', 'Pentes raides', 'Jaune 30°, orange 35°, rouge 40°, violet 45° et plus. Indicatif.'),
       layer('topo', 'Carte topographique IGN', 'Espagne : carte raster IGN. France : Plan IGN (le SCAN 25 n’est pas libre).'),
@@ -108,23 +108,22 @@ export function showTrail(name: string, lines: LngLat[][], trail?: Trail, known?
     const d = difficulty(trail?.sac ?? []);
     const start = lines[0]![0]!;
     const sun = sunTimes(new Date(), start[1], start[0]);
-    const fact = (label: string, value: string) => h('div', { className: 'fact' }, h('b', { textContent: value }), h('span', { className: 'muted', textContent: label }));
     openSheet([
-      h('div', { className: 'facts' },
-        fact('Distance', formatDistance(meters, prefs.units)),
-        fact('Montée', c ? `${c.up} m` : unknown),
-        fact('Descente', c ? `${c.down} m` : unknown),
-        known ? fact(known.label, formatDuration(known.seconds))
-          : fact('Durée estimée', c ? formatDuration(hikeSeconds(meters, c.up, c.down)) : unknown),
-        fact('Difficulté', d ? d.label + (d.partial ? ' (partielle)' : '') : 'inconnue'),
-        fact('Coucher du soleil', sun ? clock(sun.sunset) : 'inconnu')),
-      h('div', { className: 'chips' },
-        button('Suivre', () => followTrail(name, lines), { icon: 'navigation', kind: 'primary' }),
-        button('Sécurité', showSafety, { icon: 'shield' })),
-      samples ? profileChart(samples) : h('p', { className: 'muted pad', textContent: 'Calcul du profil…' }),
-      lines.length > 1 ? h('p', { className: 'muted pad', textContent: `Le tracé a ${lines.length} morceaux séparés : dénivelé et profil sont indicatifs.` }) : null,
-      h('p', { className: 'muted pad', textContent: `${known ? '' : 'Durée sans les pauses (norme DIN 33466). '}Dénivelés estimés d’après le relief Mapterhorn.` }),
-      h('p', { className: 'muted pad', textContent: 'Le suivi fonctionne écran allumé : une application web ne reçoit plus la position quand l’iPhone est verrouillé.' }),
+      facts([
+        ['Distance', formatDistance(meters, prefs.units)],
+        ['Montée', c ? `${c.up} m` : unknown],
+        ['Descente', c ? `${c.down} m` : unknown],
+        known ? [known.label, formatDuration(known.seconds)]
+          : ['Durée estimée', c ? formatDuration(hikeSeconds(meters, c.up, c.down)) : unknown],
+        ['Difficulté', d ? d.label + (d.partial ? ' (partielle)' : '') : 'inconnue'],
+        ['Coucher du soleil', sun ? clock(sun.sunset) : 'inconnu']]),
+      actions([
+        button('Suivre', () => followTrail(name, lines), { icon: 'navigation', variant: 'primary' }),
+        button('Sécurité', showSafety, { icon: 'shield' })]),
+      samples ? profileChart(samples) : note('Calcul du profil…'),
+      lines.length > 1 ? note(`Le tracé a ${lines.length} morceaux séparés : dénivelé et profil sont indicatifs.`) : null,
+      note(`${known ? '' : 'Durée sans les pauses (norme DIN 33466). '}Dénivelés estimés d’après le relief Mapterhorn.`),
+      note('Le suivi fonctionne écran allumé : une application web ne reçoit plus la position quand l’iPhone est verrouillé.'),
     ], { snap: 'half', peek: 150, header: head(name) });
   };
 

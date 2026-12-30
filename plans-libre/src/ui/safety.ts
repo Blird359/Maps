@@ -1,7 +1,7 @@
 /** Sécurité : coordonnées à envoyer en un geste, urgences, eau et refuges. */
 import { h, toast } from '../dom';
 import { lastFix, startWatching } from '../location';
-import { button, dialog, row } from './kit';
+import { actions, button, dialog, linkButton, note, row } from './kit';
 import { prefs } from '../prefs';
 import { searchNearby } from '../nearby';
 import { CATEGORIES } from '../categories';
@@ -31,7 +31,7 @@ export function heading(from: LngLat, to: LngLat) {
 function nearest(lon: number, lat: number): Node[] {
   const list = h('div', {});
   const load = async (id: string) => {
-    const say = (text: string) => list.replaceChildren(h('p', { className: 'muted', role: 'status', textContent: text }));
+    const say = (text: string) => list.replaceChildren(note(text, { live: true }));
     say('Recherche à 5 km à la ronde…');
     const dLat = 0.045, dLon = dLat / Math.cos(lat * Math.PI / 180);
     try {
@@ -41,9 +41,9 @@ function nearest(lon: number, lat: number): Node[] {
         `${formatDistance(distance([lon, lat], [p.lon, p.lat]))} à vol d’oiseau, vers le ${heading([lon, lat], [p.lon, p.lat])} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`)));
     } catch (e) { say((e as Error).message); }
   };
-  return [h('div', { className: 'chips' },
+  return [actions([
     button('Points d’eau', () => void load('eau'), { icon: 'search' }),
-    button('Refuges', () => void load('refuge'), { icon: 'search' })), list];
+    button('Refuges', () => void load('refuge'), { icon: 'search' })]), list];
 }
 
 export function showSafety() {
@@ -52,9 +52,9 @@ export function showSafety() {
   const message = fix ? positionMessage(fix.lat, fix.lon, fix.accuracy, new Date(fix.time)) : '';
   dialog('Sécurité',
     h('p', { className: 'coords', textContent: fix ? `${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} (±${Math.round(fix.accuracy)} m)` : 'Position inconnue pour le moment.' }),
-    h('div', { className: 'chips' },
-      fix ? button('Envoyer ma position', () => void shareText(message), { icon: 'share', kind: 'primary' }) : null,
-      fix ? h('a', { className: 'btn', href: `sms:?&body=${encodeURIComponent(message)}`, textContent: 'Par SMS' }) : null,
-      h('a', { className: 'btn danger', href: 'tel:112', textContent: 'Appeler le 112' })),
+    actions([
+      fix ? button('Envoyer ma position', () => void shareText(message), { icon: 'share', variant: 'primary' }) : null,
+      fix ? linkButton('Par SMS', `sms:?&body=${encodeURIComponent(message)}`) : null,
+      linkButton('Appeler le 112', 'tel:112', { variant: 'danger' })]),
     ...(fix && prefs.routeSearch ? nearest(fix.lon, fix.lat) : []));
 }

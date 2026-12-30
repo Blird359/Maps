@@ -2,7 +2,7 @@ import { $, h, settings, toast } from '../dom';
 import { DEFAULTS, prefs, setPref, type Prefs } from '../prefs';
 import { DEFAULT_VALHALLA_URL } from '../config';
 import { install, isStandalone } from '../pwa';
-import { iconButton, button, row, segmented, toggle } from './kit';
+import { button, heading, iconButton, note, row, segmented, textField, title, toggle } from './kit';
 import { back, push } from './nav-stack';
 import { clearRecent } from './search';
 import { forgetPace } from '../eta';
@@ -12,17 +12,15 @@ type Bool = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof P
 const sw = (key: Bool, label: string, hint?: string) => toggle(label, prefs[key], (v) => setPref(key, v), hint);
 const seg = <K extends keyof Prefs>(key: K, label: string, options: [Prefs[K] & string, string][]) =>
   segmented(label, options, prefs[key] as Prefs[K] & string, (v) => setPref(key, v));
-const section = (title: string, ...items: Node[]) => h('section', {}, h('h3', { textContent: title }), ...items);
+const section = (title: string, ...items: Node[]) => h('section', {}, heading(title), ...items);
 const size: ['petit' | 'normal' | 'grand', string][] = [['petit', 'Petit'], ['normal', 'Normal'], ['grand', 'Grand']];
 
 function content() {
-  const server = h('input', { type: 'url', value: settings.get('valhalla', ''), placeholder: DEFAULT_VALHALLA_URL, 'aria-label': 'Serveur d’itinéraires (Valhalla)' });
-  server.onchange = () => {
-    const value = server.value.trim();
+  const server = textField('Serveur d’itinéraires (Valhalla)', settings.get('valhalla', ''), (value) => {
     if (value && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(value)) return toast('L’adresse doit commencer par https://');
     settings.set('valhalla', value);
     toast('Serveur enregistré.');
-  };
+  }, { type: 'url', placeholder: DEFAULT_VALHALLA_URL });
   return [
     section('Apparence',
       seg('theme', 'Thème', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]),
@@ -42,15 +40,14 @@ function content() {
       sw('scaleBar', 'Barre d’échelle'),
       sw('zoomButtons', 'Boutons + et −'),
       sw('rotate', 'Rotation à deux doigts')),
-    section('Gestes',
-      h('p', { className: 'muted gestures', textContent: [
+    section('Gestes', h('div', { className: 'gestures' }, note([
         'Toucher deux fois : zoomer. Toucher avec deux doigts : dézoomer.',
         'Toucher deux fois puis glisser : zoomer d’un seul doigt.',
         'Glisser deux doigts vers le haut : vue 3D. Vers le bas : à plat.',
         'Tourner deux doigts : pivoter la carte.',
         'Appui long : placer un repère.',
         'Tirer un panneau ou une fenêtre vers le bas : fermer.',
-      ].join('\n') })),
+      ].join('\n')))),
     section('Position',
       sw('accuracyCircle', 'Cercle de précision'),
       sw('smoothing', 'Déplacement fluide'),
@@ -66,9 +63,8 @@ function content() {
       sw('avoidFerries', 'Éviter les ferries'),
       sw('autoZoom', 'Zoom automatique'),
       sw('navPitch', 'Vue inclinée pendant le guidage'),
-      h('div', { className: 'setting column' },
-        h('span', { className: 'muted', textContent: 'Les durées s’ajustent à votre rythme observé pendant le guidage (gardé sur cet appareil).' }),
-        button('Oublier mon rythme', () => { forgetPace(); toast('Rythme oublié.'); }))),
+      note('Les durées s’ajustent à votre rythme observé pendant le guidage (gardé sur cet appareil).'),
+      button('Oublier mon rythme', () => { forgetPace(); toast('Rythme oublié.'); }, { block: true })),
     section('Véhicule',
       seg('vehicle', 'Icône en voiture', [['voiture', 'Voiture 3D'], ['fleche', 'Flèche']]),
       seg('carColor', 'Couleur', [['modele', 'Origine'], ['bleu', 'Bleu'], ['rouge', 'Rouge'], ['blanc', 'Blanc'], ['noir', 'Noir']]),
@@ -93,17 +89,17 @@ function content() {
         render();
       })),
     section('Serveur d’itinéraires', server,
-      h('p', { className: 'muted', textContent: 'Il reçoit le départ et l’arrivée. Le serveur public FOSSGIS est réservé aux essais.' })),
+      note('Il reçoit le départ et l’arrivée. Le serveur public FOSSGIS est réservé aux essais.')),
     section('Application',
-      ...(isStandalone() ? [] : [button('Installer sur l’écran d’accueil', () => void install(), { icon: 'download' })]),
-      h('p', { className: 'muted', textContent: 'Plans libre · AGPL-3.0 · aucun compte, aucun pistage. Cartes © OpenStreetMap, OpenFreeMap, IGN.' })),
+      ...(isStandalone() ? [] : [button('Installer sur l’écran d’accueil', () => void install(), { icon: 'download', block: true })]),
+      note('Plans libre · AGPL-3.0 · aucun compte, aucun pistage. Cartes © OpenStreetMap, OpenFreeMap, IGN.')),
   ];
 }
 
 function render() {
   const page = $('settings-page');
   const scroll = page.scrollTop;
-  page.replaceChildren(h('header', {}, iconButton('back', 'Retour', back), h('h2', { textContent: 'Réglages' })), ...content());
+  page.replaceChildren(h('header', {}, iconButton('back', 'Retour', back), title('Réglages')), ...content());
   page.scrollTop = scroll;
 }
 
