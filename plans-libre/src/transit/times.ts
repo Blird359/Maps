@@ -4,9 +4,11 @@
  * s'identifie par son en-tête Referer. https://transitous.org/api/
  */
 import { TRANSITOUS_URL } from '../config';
+import { distance } from '../geo';
 import { lineColor, textOn, type BBox } from './lines';
 
-export interface TransitStop { id: string; name: string; lon: number; lat: number }
+/** `radius` : distance (m) à couvrir autour de `id` pour avoir les passages de tous les points réunis. */
+export interface TransitStop { id: string; name: string; lon: number; lat: number; radius?: number }
 export interface Departure {
   line: string; headsign: string; mode: string; color: string; textColor: string;
   time: Date; scheduled: Date; realTime: boolean; cancelled: boolean; track?: string; agency: string;
@@ -44,8 +46,29 @@ export function toStops(places: ApiPlace[]): TransitStop[] {
   return [...out.values()];
 }
 
+const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Un seul point par arrêt : même nom à moins de 300 m (métro, bus des deux trottoirs…), ou presque au même endroit. */
+export function mergeStops(stops: TransitStop[]): TransitStop[] {
+  const groups: TransitStop[][] = [];
+  for (const s of stops) {
+    const group = groups.find(([first]) => {
+      const d = distance([first!.lon, first!.lat], [s.lon, s.lat]);
+      return d < 30 || (d < 300 && plain(first!.name) === plain(s.name));
+    });
+    if (group) group.push(s);
+    else groups.push([s]);
+  }
+  return groups.map((group) => {
+    const first = group[0]!;
+    const far = Math.max(...group.map((s) => distance([first.lon, first.lat], [s.lon, s.lat])));
+    const mean = (k: 'lon' | 'lat') => group.reduce((sum, s) => sum + s[k], 0) / group.length;
+    return { id: first.id, name: first.name, lon: mean('lon'), lat: mean('lat'), radius: Math.max(120, Math.ceil(far) + 40) };
+  });
+}
+
 export const fetchStops = async ([w, s, e, n]: BBox, signal?: AbortSignal) =>
-  toStops(await get<ApiPlace[]>('api/v6/map/stops', { min: `${s},${w}`, max: `${n},${e}`, language: 'fr' }, signal));
+  mergeStops(toStops(await get<ApiPlace[]>('api/v6/map/stops', { min: `${s},${w}`, max: `${n},${e}`, language: 'fr' }, signal)));
 
 export function toDepartures(stopTimes: ApiStopTime[]): Departure[] {
   return stopTimes.flatMap((t) => {
@@ -60,8 +83,8 @@ export function toDepartures(stopTimes: ApiStopTime[]): Departure[] {
   }).sort((a, b) => a.time.getTime() - b.time.getTime());
 }
 
-export async function fetchDepartures(stopId: string, signal?: AbortSignal): Promise<Departure[]> {
-  const data = await get<{ stopTimes?: ApiStopTime[] }>('api/v6/stoptimes', { stopId, n: '40', radius: '120', language: 'fr' }, signal);
+export async function fetchDepartures(stopId: string, signal?: AbortSignal, radius = 120): Promise<Departure[]> {
+  const data = await get<{ stopTimes?: ApiStopTime[] }>('api/v6/stoptimes', { stopId, n: '40', radius: String(radius), language: 'fr' }, signal);
   return toDepartures(data.stopTimes ?? []);
 }
 

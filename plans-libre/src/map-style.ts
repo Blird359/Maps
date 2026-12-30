@@ -62,6 +62,14 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
   const fill = (id: string, layer: string, color: string, filter?: ExpressionSpecification): LayerSpecification =>
     ({ id, type: 'fill', source: SRC, 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-color': color } });
   const round = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
+  // Vues de loin, forêts et parcs font des taches : ils n'apparaissent qu'en approchant.
+  const green = (id: string, layer: string, color: string, filter?: ExpressionSpecification): LayerSpecification =>
+    ({ id, type: 'fill', source: SRC, 'source-layer': layer, minzoom: 9, ...(filter ? { filter } : {}),
+      paint: { 'fill-color': color, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 1] } });
+  // Ce qui passe sous terre reste discret.
+  const tunnel = (opacity = 1): ExpressionSpecification => ['case', ['==', ['get', 'brunnel'], 'tunnel'], opacity * 0.3, opacity];
+  // Les trottoirs et allées piétonnes quadrillent la ville : traits fins et pâles, de très près.
+  const footway: ExpressionSpecification = ['match', ['get', 'subclass'], ['footway', 'pedestrian', 'corridor', 'platform'], true, false];
 
   const casings: LayerSpecification[] = [];
   const roads: LayerSpecification[] = [];
@@ -69,15 +77,17 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
     const filter = cls(...r.classes);
     const stops = r.stops as unknown as [number, number][];
     if (r.id === 'path') {
-      roads.push({ id: 'road-path', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter,
-        paint: { 'line-color': p.path, 'line-width': width(stops), 'line-dasharray': [2, 1.5] } });
+      roads.push({ id: 'road-footway', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: 16.5, filter: ['all', filter, footway],
+        layout: round, paint: { 'line-color': p.path, 'line-width': width([[16.5, 0.6], [20, 2.5]]), 'line-opacity': theme === 'contraste' ? 1 : tunnel(0.35) } });
+      roads.push({ id: 'road-path', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter: ['all', filter, ['!', footway]],
+        paint: { 'line-color': p.path, 'line-width': width(stops), 'line-dasharray': [2, 1.5], 'line-opacity': tunnel() } });
       continue;
     }
     const [inner, edge] = colors(r.id);
     casings.push({ id: `case-${r.id}`, type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter, layout: round,
-      paint: { 'line-color': edge, 'line-width': width(stops, theme === 'contraste' ? 3.5 : 2.5) } });
+      paint: { 'line-color': edge, 'line-width': width(stops, theme === 'contraste' ? 3.5 : 2.5), 'line-opacity': tunnel() } });
     roads.push({ id: `road-${r.id}`, type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: r.min, filter, layout: round,
-      paint: { 'line-color': inner, 'line-width': width(stops) } });
+      paint: { 'line-color': inner, 'line-width': width(stops), 'line-opacity': tunnel() } });
   }
   const size = (a: number, za: number, b: number, zb: number): ExpressionSpecification =>
     ['interpolate', ['linear'], ['zoom'], za, a * labelScale, zb, b * labelScale];
@@ -95,21 +105,23 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
       { id: 'land', type: 'background', paint: { 'background-color': p.land } },
       fill('urban', 'landuse', p.urban, cls('residential', 'suburb', 'neighbourhood')),
       fill('special', 'landuse', p.special, cls('hospital', 'school', 'university', 'college')),
-      fill('wood', 'landcover', p.wood, cls('wood', 'forest')),
-      fill('grass', 'landcover', p.park, cls('grass')),
+      green('wood', 'landcover', p.wood, cls('wood', 'forest')),
+      green('grass', 'landcover', p.park, cls('grass')),
       fill('sand', 'landcover', p.sand, cls('sand')),
-      fill('park', 'park', p.park),
+      green('park', 'park', p.park),
       fill('water', 'water', p.water),
       { id: 'waterway', type: 'line', source: SRC, 'source-layer': 'waterway', paint: { 'line-color': p.water, 'line-width': width([[10, 0.8], [16, 5]]) } },
       { id: 'aeroway', type: 'line', source: SRC, 'source-layer': 'aeroway', minzoom: 11, paint: { 'line-color': p.buildingLine, 'line-width': width([[11, 1], [16, 24]]) } },
-      { id: 'building', type: 'fill', source: SRC, 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': p.building, 'fill-outline-color': p.buildingLine } },
-      { id: 'building-line', type: 'line', source: SRC, 'source-layer': 'building', minzoom: 15, paint: { 'line-color': p.buildingLine, 'line-width': 1 } },
+      { id: 'building', type: 'fill', source: SRC, 'source-layer': 'building', minzoom: 13,
+        paint: { 'fill-color': p.building, 'fill-outline-color': theme === 'contraste' ? p.buildingLine : p.building } },
+      { id: 'building-line', type: 'line', source: SRC, 'source-layer': 'building', minzoom: 15,
+        paint: { 'line-color': p.buildingLine, 'line-width': 1, 'line-opacity': theme === 'contraste' ? 1 : 0.4 } },
       ...casings,
       ...roads,
       { id: 'rail', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: 13, filter: cls('rail'),
-        paint: { 'line-color': p.path, 'line-opacity': 0.75, 'line-width': width([[11, 0.7], [18, 2.2]]), 'line-dasharray': [3, 2] } },
-      { id: 'ferry', type: 'line', source: SRC, 'source-layer': 'transportation', filter: cls('ferry'),
-        paint: { 'line-color': p.waterText, 'line-width': 1.2, 'line-dasharray': [3, 3] } },
+        paint: { 'line-color': p.path, 'line-opacity': tunnel(0.75), 'line-width': width([[11, 0.7], [18, 2.2]]), 'line-dasharray': [3, 2] } },
+      { id: 'ferry', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: 9, filter: cls('ferry'),
+        paint: { 'line-color': p.waterText, 'line-opacity': 0.6, 'line-width': 1.2, 'line-dasharray': [3, 3] } },
       // Vu du monde : les pays seuls. Les régions puis les départements viennent en approchant.
       ...([['boundary-local', 6, 7], ['boundary-region', 4, 4.5], ['boundary', 2, 0]] as const).map(([id, level, minzoom]): LayerSpecification => (
         { id, type: 'line', source: SRC, 'source-layer': 'boundary', minzoom,
