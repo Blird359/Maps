@@ -46,11 +46,11 @@ export const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:fr'], ['
 
 // Peu de routes à la fois, chacune bien ronde : une famille n'arrive que quand elle devient utile.
 const ROADS = [
-  { id: 'path', classes: ['path', 'track'], min: 16, stops: [[16, 1.5], [20, 7]] },
-  { id: 'service', classes: ['service'], min: 16, stops: [[16, 3], [17, 8], [20, 22]] },
-  { id: 'minor', classes: ['minor'], min: 14.5, stops: [[14.5, 2.5], [17, 14], [20, 38]] },
-  { id: 'tertiary', classes: ['tertiary'], min: 13, stops: [[13, 1.8], [15, 8], [17, 18], [20, 44]] },
-  { id: 'secondary', classes: ['secondary'], min: 12, stops: [[12, 1.8], [14, 7], [17, 20], [20, 46]] },
+  { id: 'path', classes: ['path', 'track'], min: 15.5, stops: [[15.5, 1.2], [20, 6]] },
+  { id: 'service', classes: ['service'], min: 15, stops: [[15, 2], [17, 7], [20, 20]] },
+  { id: 'minor', classes: ['minor'], min: 13.5, stops: [[13.5, 1.8], [16, 9], [20, 30]] },
+  { id: 'tertiary', classes: ['tertiary'], min: 12, stops: [[12, 1.4], [14, 5], [17, 16], [20, 40]] },
+  { id: 'secondary', classes: ['secondary'], min: 11.5, stops: [[11.5, 1.5], [14, 6], [17, 18], [20, 42]] },
   { id: 'primary', classes: ['primary', 'trunk'], min: 10, stops: [[10, 1.4], [12, 3.8], [14, 10], [17, 24], [20, 52]] },
   { id: 'motorway', classes: ['motorway'], min: 6, stops: [[6, 0.9], [10, 3.8], [14, 12], [17, 26], [20, 56]] },
 ] as const;
@@ -106,8 +106,8 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
       { id: 'building-line', type: 'line', source: SRC, 'source-layer': 'building', minzoom: 15, paint: { 'line-color': p.buildingLine, 'line-width': 1 } },
       ...casings,
       ...roads,
-      { id: 'rail', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: 13, filter: cls('rail', 'transit'),
-        paint: { 'line-color': p.path, 'line-width': width([[11, 1], [18, 3]]), 'line-dasharray': [4, 2] } },
+      { id: 'rail', type: 'line', source: SRC, 'source-layer': 'transportation', minzoom: 13, filter: cls('rail'),
+        paint: { 'line-color': p.path, 'line-opacity': 0.75, 'line-width': width([[11, 0.7], [18, 2.2]]), 'line-dasharray': [3, 2] } },
       { id: 'ferry', type: 'line', source: SRC, 'source-layer': 'transportation', filter: cls('ferry'),
         paint: { 'line-color': p.waterText, 'line-width': 1.2, 'line-dasharray': [3, 3] } },
       // Vu du monde : les pays seuls. Les régions puis les départements viennent en approchant.
@@ -118,13 +118,13 @@ export function buildStyle(theme: MapTheme, labelScale = 1): StyleSpecification 
       { id: 'building-3d', type: 'fill-extrusion', source: SRC, 'source-layer': 'building', minzoom: 15, layout: { visibility: 'none' },
         paint: { 'fill-extrusion-color': p.building3d, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.9 } },
-      { id: 'road-name', type: 'symbol', source: SRC, 'source-layer': 'transportation_name', minzoom: 13,
+      { id: 'road-name', type: 'symbol', source: SRC, 'source-layer': 'transportation_name', minzoom: 12.5,
         layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': size(11, 13, 15, 18) }, paint: textPaint() },
       { id: 'water-name', type: 'symbol', source: SRC, 'source-layer': 'water_name',
         layout: { 'text-field': NAME, 'text-font': ['Noto Sans Italic'], 'text-size': 13 * labelScale }, paint: textPaint(p.waterText) },
       { id: 'house', type: 'symbol', source: SRC, 'source-layer': 'housenumber', minzoom: 17,
         layout: { 'text-field': ['get', 'housenumber'], 'text-font': ['Noto Sans Regular'], 'text-size': 10 * labelScale }, paint: textPaint(p.poiText) },
-      places('place-local', ['suburb', 'neighbourhood', 'hamlet'], 12, 17, size(11, 12, 14, 16), false),
+      places('place-local', ['suburb', 'neighbourhood', 'hamlet'], 11.5, 17, size(11, 11.5, 14, 16), false),
       places('place-village', ['village'], 10, 16, size(11, 10, 16, 15)),
       places('place-town', ['town'], 8, 15, size(12, 8, 19, 14)),
       places('place-city', ['city'], 4, 14, size(13, 4, 24, 12)),

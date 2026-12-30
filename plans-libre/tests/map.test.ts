@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { buildStyle, PALETTES, type MapTheme } from '../src/map-style';
+import { transitRouteCasingLayer, transitRouteColorLayer } from '../src/transit-style';
 import { modelMatrix, multiply } from '../src/car-layer';
 import { countTiles, estimate, MAX_TILES, tilesFor } from '../src/tiles';
 import { routeRequest } from '../src/routing';
@@ -11,6 +12,13 @@ describe('styles de carte', () => {
     expect(validateStyleMin(style)).toEqual([]);
     const ids = style.layers.map((l) => l.id);
     expect(ids.indexOf('case-motorway')).toBeLessThan(ids.indexOf('road-minor'));
+  });
+  it('valide la couche des lignes de transport avec couleur OSM et repli', () => {
+    const style = buildStyle('vif');
+    style.layers.push(transitRouteCasingLayer, transitRouteColorLayer);
+    expect(validateStyleMin(style)).toEqual([]);
+    expect(transitRouteColorLayer).toMatchObject({ filter: ['==', ['get', 'class'], 'transit'] });
+    expect(transitRouteCasingLayer).toMatchObject({ id: 'transit-route-casing', type: 'line' });
   });
 });
 
