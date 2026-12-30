@@ -48,11 +48,18 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 
 ---
 
+## Le framework (`src/fw/`) en 30 secondes
+- `signal.ts` : `signal`, `effect`, `computed`, `createScope` (tout ce qui est créé dedans est détruit avec lui).
+- `dom.ts` : `el('p', { class: () => … }, () => valeur())` — une fonction = tenu à jour. Jamais d'`innerHTML`.
+- `life.ts` : `abortSignal`, `timeout`, `listen(carte, …)`, `debounce`, nettoyés à la fermeture de l'écran.
+- `router.ts` : écrans empilés liés au bouton retour ; la vue est reconstruite à chaque affichage,
+  l'état durable se garde dans la fermeture extérieure.
+
 ## Check-list 1 — TESTS
 - [x] T0 Lancer tests et build existants
-- [ ] T1 Lancer l'e2e existant, noter les échecs
+- [x] T1 Lancer l'e2e existant, noter les échecs
 - [ ] T2 Captures « avant » (accueil, transports, ville dézoomée)
-- [ ] T3 Tests unitaires du framework
+- [x] T3 Tests unitaires du framework
 - [ ] T4 Tests de fusion des lieux (D1, D2)
 - [ ] T5 Tests de fusion des stations (D3)
 - [ ] T6 Tests de densité (D4)
@@ -64,8 +71,8 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [ ] T12 **Sur vrai iPhone, avec vrais serveurs** (propriétaire)
 
 ## Check-list 2 — CODE
-- [ ] C1 `fw/` : signaux + éléments réactifs + composants avec nettoyage automatique
-- [ ] C2 `fw/` : pile d'écrans (bouton retour) + feuille à crans
+- [x] C1 `fw/` : signaux + éléments réactifs + composants avec nettoyage automatique
+- [ ] C2 `fw/` : pile d'écrans (bouton retour) — FAIT (`fw/router.ts`) ; feuille à crans — à faire
 - [ ] C3 `map/` : un seul « Paris » — toucher le nom du fond ouvre la fiche Wikipédia (D1)
 - [ ] C4 `map/` : monuments fusionnés avec les lieux OSM (D2)
 - [ ] C5 `map/` : une station = un point (D3)
@@ -87,3 +94,4 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 
 ## Journal
 - 2026-12-30 — Lecture du code, branche créée, cette check-list écrite. Prochaine étape : T1/T2 puis C1.
+- 2026-12-30 — e2e existant : 18/18 OK. `fw/` écrit (6 tests). Prochaine étape : C3 à C6 (anti-doublons).
