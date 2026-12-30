@@ -28,10 +28,12 @@ import { initHikeLayers } from './hike/layers';
 import { initTrailMap } from './ui/trail-map';
 import { initFollow } from './ui/follow';
 import { showHike } from './ui/hike';
-import { adminAt, adminSubject, initAdmin } from './admin';
+import { adminAt, adminSubject, adminTwin, initAdmin } from './admin';
+import { placeRef } from './wiki';
 import { initMonuments } from './monuments';
 import { showWiki } from './ui/wiki-card';
 import { initTransit, transitClick } from './ui/transit';
+import { initStationLayer } from './map-rules/station-layer';
 
 initAppearance();
 initPwa();
@@ -58,6 +60,7 @@ initAdmin();
 initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
 initTransit((to) => showDirections(to));
+initStationLayer();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -139,7 +142,15 @@ map.on('click', (e) => {
   const area = features.find((f) => f.layer.id === 'admin-names');
   const found = area && adminAt(area.properties.index as number);
   if (found) { haptic(); return showWiki(adminSubject(found)); }
+  const town = features.find((f) => f.sourceLayer === 'place');
+  const name = town && String(town.properties['name:fr'] ?? town.properties.name ?? '');
   const poi = bestPoi(features);
+  if (!poi && town && name && town.geometry.type === 'Point') {
+    haptic();
+    const twin = adminTwin(name);
+    const [lon, lat] = town.geometry.coordinates as [number, number];
+    return showWiki(twin ? adminSubject(twin) : { name, resolve: () => placeRef(String(town.properties.name), lon, lat), go: () => showDirections({ lon, lat, name }) });
+  }
   if (poi) {
     haptic();
     const [lon, lat] = poi.at ?? [e.lngLat.lng, e.lngLat.lat];

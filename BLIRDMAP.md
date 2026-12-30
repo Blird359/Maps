@@ -28,10 +28,10 @@ Wikidata…) sont inaccessibles. Tout est testé avec `scripts/mocks.mjs`. Le re
 ## Défauts trouvés à la lecture du code
 | # | Défaut | Cause | Où | État |
 |---|--------|-------|----|------|
-| D1 | Deux « Paris » (violet et blanc) | la couche `admin-names` (Overpass) redit le nom déjà écrit par les couches `place-*` du fond | `src/admin.ts`, `src/map-style.ts` | ☐ |
-| D2 | Monument en double : pastille photo Wikidata + icône du lieu OSM | deux sources sans rapprochement | `src/monuments.ts`, `src/poi-layer.ts` | ☐ |
-| D3 | Stations en double en mode Transports | `transit-stations` (fond), `poi`, arrêts Transitous affichés ensemble ; fusion par nom exact seulement | `src/map.ts`, `src/ui/transit.ts`, `src/transit/times.ts` | ☐ |
-| D4 | Trop de points de près | icônes dès z14, points gris « autres » dès z17, sorties de métro en chevauchement forcé | `src/poi-layer.ts`, `src/ui/transit.ts` | ☐ |
+| D1 | Deux « Paris » (violet et blanc) | la couche `admin-names` (Overpass) redit le nom déjà écrit par les couches `place-*` du fond | `src/admin.ts`, `src/map-style.ts` | ☑ simulé |
+| D2 | Monument en double : pastille photo Wikidata + icône du lieu OSM | deux sources sans rapprochement | `src/monuments.ts`, `src/poi-layer.ts` | ☑ simulé |
+| D3 | Stations en double en mode Transports | `transit-stations` (fond), `poi`, arrêts Transitous affichés ensemble ; fusion par nom exact seulement | `src/map.ts`, `src/ui/transit.ts`, `src/transit/times.ts` | ☑ simulé |
+| D4 | Trop de points de près | icônes dès z14, points gris « autres » dès z17, sorties de métro en chevauchement forcé | `src/poi-layer.ts`, `src/ui/transit.ts` | ☑ simulé |
 | D5 | Interface dispersée, difficile à faire évoluer | DOM manipulé à la main partout, ids globaux, état éparpillé, `main.ts` câble tout | `src/ui/*`, `src/main.ts`, `index.html` | ☐ |
 
 ## Architecture visée
@@ -60,9 +60,9 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [x] T1 Lancer l'e2e existant, noter les échecs
 - [ ] T2 Captures « avant » (accueil, transports, ville dézoomée)
 - [x] T3 Tests unitaires du framework
-- [ ] T4 Tests de fusion des lieux (D1, D2)
-- [ ] T5 Tests de fusion des stations (D3)
-- [ ] T6 Tests de densité (D4)
+- [x] T4 Tests de fusion des lieux (D1, D2)
+- [x] T5 Tests de fusion des stations (D3)
+- [x] T6 Tests de densité (D4)
 - [ ] T7 e2e de la nouvelle interface : recherche, fiche, enregistrer
 - [ ] T8 e2e : itinéraire + guidage
 - [ ] T9 e2e : hors ligne, randonnée, transports, réglages
@@ -73,10 +73,10 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 ## Check-list 2 — CODE
 - [x] C1 `fw/` : signaux + éléments réactifs + composants avec nettoyage automatique
 - [ ] C2 `fw/` : pile d'écrans (bouton retour) — FAIT (`fw/router.ts`) ; feuille à crans — à faire
-- [ ] C3 `map/` : un seul « Paris » — toucher le nom du fond ouvre la fiche Wikipédia (D1)
-- [ ] C4 `map/` : monuments fusionnés avec les lieux OSM (D2)
-- [ ] C5 `map/` : une station = un point (D3)
-- [ ] C6 `map/` : densité maîtrisée selon le zoom et le mode (D4)
+- [x] C3 `map/` : un seul « Paris » — toucher le nom du fond ouvre la fiche Wikipédia (D1)
+- [x] C4 `map/` : monuments fusionnés avec les lieux OSM (D2)
+- [x] C5 `map/` : une station = un point (D3)
+- [x] C6 `map/` : densité maîtrisée selon le zoom et le mode (D4)
 - [ ] C7 Nouvelle coquille : recherche, actions, style neuf (clair/sombre)
 - [ ] C8 Fonctions : recherche, catégories, résultats, fiche lieu
 - [ ] C9 Fonctions : itinéraire et guidage
@@ -95,3 +95,4 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 ## Journal
 - 2026-12-30 — Lecture du code, branche créée, cette check-list écrite. Prochaine étape : T1/T2 puis C1.
 - 2026-12-30 — e2e existant : 18/18 OK. `fw/` écrit (6 tests). Prochaine étape : C3 à C6 (anti-doublons).
+- 2026-12-30 — D1 à D4 corrigés (`src/map-rules/`), déjà actifs dans l'interface actuelle. 147 tests + 18 e2e OK. « ☑ simulé » = à confirmer avec les vraies tuiles (voir T12). Prochaine étape : C7 (nouvelle coquille `src/app/`, page `next.html`).

@@ -3,6 +3,8 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import { OVERPASS_URL } from './config';
 import { map, onStyle, styleReady } from './map';
 import { PALETTES } from './map-style';
+import { key } from './map-rules/entities';
+import { mergeLabels } from './map-rules/labels';
 import { onPrefs, prefs, resolveMapStyle } from './prefs';
 import type { WikiSubject } from './ui/wiki-card';
 
@@ -31,10 +33,23 @@ const cache = new Map<string, AdminArea[]>();
 let shown: AdminArea[] = [];
 export const adminAt = (index: number) => shown[index];
 
+let twins = new Map<string, AdminArea>();
+/** Région ou département portant le nom d'une ville du fond : sa fiche s'ouvre en touchant la ville. */
+export const adminTwin = (name: string) => twins.get(key(name));
+
+const baseLabels = () => (map.getSource('openmaptiles') ? map.querySourceFeatures('openmaptiles', { sourceLayer: 'place' }) : []).flatMap((f) => {
+  const name = (f.properties['name:fr'] ?? f.properties.name) as string | undefined;
+  if (!name || f.geometry.type !== 'Point') return [];
+  const [lon, lat] = f.geometry.coordinates as [number, number];
+  return [{ name, lon, lat }];
+});
+
 function paint() {
   if (!styleReady()) return;
-  const data = { type: 'FeatureCollection' as const, features: shown.map((a, index) => ({ type: 'Feature' as const,
-    properties: { index, name: a.name }, geometry: { type: 'Point' as const, coordinates: [a.lon, a.lat] } })) };
+  const { drawn, matched } = mergeLabels(shown, baseLabels());
+  twins = matched;
+  const data = { type: 'FeatureCollection' as const, features: drawn.map((a) => ({ type: 'Feature' as const,
+    properties: { index: shown.indexOf(a), name: a.name }, geometry: { type: 'Point' as const, coordinates: [a.lon, a.lat] } })) };
   const source = map.getSource('admin') as GeoJSONSource | undefined;
   if (source) return void source.setData(data);
   const p = PALETTES[resolveMapStyle()];
@@ -77,6 +92,6 @@ const later = () => { clearTimeout(timer); timer = window.setTimeout(() => void 
 
 export function initAdmin() {
   onStyle(() => { paint(); later(); });
-  map.on('moveend', later);
+  map.on('moveend', () => { later(); map.once('idle', () => { if (shown.length) paint(); }); });
   onPrefs((key) => { if (key === 'adminNames') later(); });
 }

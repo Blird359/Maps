@@ -3,6 +3,8 @@ import { Marker } from 'maplibre-gl';
 import { h } from './dom';
 import { map, onStyle } from './map';
 import { onPrefs, prefs } from './prefs';
+import { setHiddenPois } from './poi-layer';
+import { cluster, metres, samePlace } from './map-rules/entities';
 
 export interface Monument { id: string; name: string; lon: number; lat: number; image: string; fame: number }
 interface Binding { [k: string]: { value: string } | undefined }
@@ -44,6 +46,23 @@ export function spread<T>(items: T[], at: (item: T) => { x: number; y: number },
   return kept;
 }
 
+/** « Musée du Louvre » et « Palais du Louvre » au même endroit : une seule pastille, la plus connue. */
+export const uniqueMonuments = (list: Monument[]) => cluster([...list].sort((a, b) => b.fame - a.fame),
+  (a, b) => metres(a, b) < 60 || samePlace(a, b, { exact: 250, partial: 250 })).map((g) => g[0]!);
+
+/** La pastille remplace l'icône du même lieu sur le fond de carte. */
+function hideTwins(shownMonuments: Monument[]) {
+  if (!map.getSource('openmaptiles')) return;
+  const names = map.querySourceFeatures('openmaptiles', { sourceLayer: 'poi' }).flatMap((f) => {
+    const name = f.properties.name as string | undefined;
+    if (!name || f.geometry.type !== 'Point') return [];
+    const [lon, lat] = f.geometry.coordinates as [number, number];
+    const poi = { name: String(f.properties['name:fr'] ?? name), lon, lat };
+    return shownMonuments.some((m) => metres(m, poi) < 30 || samePlace(m, poi, { exact: 200, partial: 120 })) ? [name] : [];
+  });
+  setHiddenPois([...new Set(names)].sort());
+}
+
 const cache = new Map<string, Monument[]>();
 let known: Monument[] = [];
 let markers: Marker[] = [];
@@ -53,9 +72,11 @@ function draw() {
   markers.forEach((m) => m.remove());
   markers = [];
   const zoom = map.getZoom();
-  if (!prefs.monuments || zoom < 11.5 || zoom > 18 || document.body.dataset.screen === 'guidance') return;
+  if (!prefs.monuments || zoom < 11.5 || zoom > 18 || document.body.dataset.screen === 'guidance') return setHiddenPois([]);
   const bounds = map.getBounds();
-  markers = spread(known.filter((m) => bounds.contains([m.lon, m.lat])), (m) => map.project([m.lon, m.lat])).map((m) => {
+  const chosen = spread(uniqueMonuments(known).filter((m) => bounds.contains([m.lon, m.lat])), (m) => map.project([m.lon, m.lat]));
+  hideTwins(chosen);
+  markers = chosen.map((m) => {
     const el = h('button', { type: 'button', className: 'monument', 'aria-label': m.name, onclick: (e: Event) => { e.stopPropagation(); select(m); } },
       h('img', { src: m.image, alt: '' }), h('span', { textContent: m.name }));
     return new Marker({ element: el, anchor: 'center' }).setLngLat([m.lon, m.lat]).addTo(map);
@@ -91,7 +112,7 @@ const later = () => { clearTimeout(timer); timer = window.setTimeout(() => void 
 export function initMonuments(onSelect: (m: Monument) => void) {
   select = onSelect;
   onStyle(later);
-  map.on('moveend', later);
+  map.on('moveend', () => { later(); map.once('idle', draw); });
   onPrefs((key) => { if (key === 'monuments') later(); });
   // Aucune pastille par-dessus le guidage.
   new MutationObserver(draw).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
