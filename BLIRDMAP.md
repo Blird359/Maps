@@ -1,0 +1,89 @@
+# BlirdMap — refonte de la web app (carnet de reprise)
+
+> **Si tu reprends ce travail (humain ou IA) : lis ce fichier en entier, puis prends la première case vide.**
+> Coche ce que tu finis, note ce que tu découvres dans le « Journal », et pousse code + ce fichier ensemble,
+> à chaque petit pas. Branche : `BlirdMap`. Ne jamais pousser sur `main` sans l'accord du propriétaire.
+
+## La demande (du propriétaire)
+- Trouver tous les défauts, tester, déboguer, pousser à chaque amélioration, tout documenter ici.
+- **Refonte complète** de la web app : nouvelle interface partie de zéro, et un « framework » maison pour simplifier la suite.
+- Intuitive, pensée pour l'iPhone d'abord.
+- Le fond de carte plaît **de loin**. De près, surtout en mode Transports : trop de points, des doublons (stations).
+- Les éléments cliquables Wikipédia doivent être **fusionnés** avec ceux d'OpenStreetMap (ex. « Paris » violet + « Paris » blanc).
+
+## Règles du projet
+Sans compte ni pistage, gratuit, sans scraping, aucune information inventée. Interface en français. Licence AGPL-3.0.
+
+## Démarrer
+```sh
+cd plans-libre && npm ci        # Node >= 22
+npm test && npm run build
+npm run e2e                     # Chrome requis (CHROME=/chemin), fournisseurs SIMULÉS
+```
+Point de départ mesuré (2026-12-30) : 134 tests unitaires OK, build OK.
+
+**Limite importante** : dans l'environnement de Claude, les serveurs réels (OpenFreeMap, Overpass, Photon,
+Wikidata…) sont inaccessibles. Tout est testé avec `scripts/mocks.mjs`. Le rendu réel reste à vérifier sur appareil.
+
+## Défauts trouvés à la lecture du code
+| # | Défaut | Cause | Où | État |
+|---|--------|-------|----|------|
+| D1 | Deux « Paris » (violet et blanc) | la couche `admin-names` (Overpass) redit le nom déjà écrit par les couches `place-*` du fond | `src/admin.ts`, `src/map-style.ts` | ☐ |
+| D2 | Monument en double : pastille photo Wikidata + icône du lieu OSM | deux sources sans rapprochement | `src/monuments.ts`, `src/poi-layer.ts` | ☐ |
+| D3 | Stations en double en mode Transports | `transit-stations` (fond), `poi`, arrêts Transitous affichés ensemble ; fusion par nom exact seulement | `src/map.ts`, `src/ui/transit.ts`, `src/transit/times.ts` | ☐ |
+| D4 | Trop de points de près | icônes dès z14, points gris « autres » dès z17, sorties de métro en chevauchement forcé | `src/poi-layer.ts`, `src/ui/transit.ts` | ☐ |
+| D5 | Interface dispersée, difficile à faire évoluer | DOM manipulé à la main partout, ids globaux, état éparpillé, `main.ts` câble tout | `src/ui/*`, `src/main.ts`, `index.html` | ☐ |
+
+## Architecture visée
+```
+plans-libre/src/
+  fw/         framework maison (signaux, éléments réactifs, composants, écrans, feuille) — ne connaît pas la carte
+  app/        nouvelle application : main, coquille, une « feature » par dossier/fichier
+  map/        fond de carte, couches, règles anti-doublons et de densité
+  (reste)     logique métier existante et testée (itinéraires, hors ligne, rando, transports…), réutilisée
+```
+Principe : on **reconstruit l'interface** à côté (`next.html`) pour que l'ancienne reste utilisable,
+puis on bascule `index.html` quand tout est couvert, et on supprime `src/ui/`.
+La logique métier testée est gardée ; seule l'interface repart de zéro.
+
+---
+
+## Check-list 1 — TESTS
+- [x] T0 Lancer tests et build existants
+- [ ] T1 Lancer l'e2e existant, noter les échecs
+- [ ] T2 Captures « avant » (accueil, transports, ville dézoomée)
+- [ ] T3 Tests unitaires du framework
+- [ ] T4 Tests de fusion des lieux (D1, D2)
+- [ ] T5 Tests de fusion des stations (D3)
+- [ ] T6 Tests de densité (D4)
+- [ ] T7 e2e de la nouvelle interface : recherche, fiche, enregistrer
+- [ ] T8 e2e : itinéraire + guidage
+- [ ] T9 e2e : hors ligne, randonnée, transports, réglages
+- [ ] T10 Petit écran (320 px), paysage, ordinateur, thème sombre
+- [ ] T11 Accessibilité : noms des boutons, cibles >= 44 px, clavier, pas d'injection HTML
+- [ ] T12 **Sur vrai iPhone, avec vrais serveurs** (propriétaire)
+
+## Check-list 2 — CODE
+- [ ] C1 `fw/` : signaux + éléments réactifs + composants avec nettoyage automatique
+- [ ] C2 `fw/` : pile d'écrans (bouton retour) + feuille à crans
+- [ ] C3 `map/` : un seul « Paris » — toucher le nom du fond ouvre la fiche Wikipédia (D1)
+- [ ] C4 `map/` : monuments fusionnés avec les lieux OSM (D2)
+- [ ] C5 `map/` : une station = un point (D3)
+- [ ] C6 `map/` : densité maîtrisée selon le zoom et le mode (D4)
+- [ ] C7 Nouvelle coquille : recherche, actions, style neuf (clair/sombre)
+- [ ] C8 Fonctions : recherche, catégories, résultats, fiche lieu
+- [ ] C9 Fonctions : itinéraire et guidage
+- [ ] C10 Fonctions : enregistrés, voiture, réglages, calques
+- [ ] C11 Fonctions : hors ligne, randonnée, transports, position
+- [ ] C12 Bascule `index.html`, suppression de l'ancienne interface, README + CI
+
+## Check-list 3 — DÉBOGAGE
+- [ ] B1 Erreurs console et promesses non gérées (tous les parcours)
+- [ ] B2 Fuites : écouteurs carte et minuteries retirés à la fermeture d'un écran
+- [ ] B3 Courses : réponses réseau en retard après changement d'écran
+- [ ] B4 Hors connexion et serveurs en panne : message clair, pas de blocage
+- [ ] B5 Changement de style (clair/sombre) : couches replacées une seule fois
+- [ ] B6 Relecture indépendante du diff complet
+
+## Journal
+- 2026-12-30 — Lecture du code, branche créée, cette check-list écrite. Prochaine étape : T1/T2 puis C1.
