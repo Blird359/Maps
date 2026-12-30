@@ -166,6 +166,7 @@ body:is([data-screen='results'], [data-screen='saved'], [data-screen='offline'])
 #map .maplibregl-ctrl-bottom-right { right: 76px; }
 #map .maplibregl-ctrl-attrib { font-size: 10px; margin: 0 0 4px 6px; max-width: calc(100vw - 90px); }
 #map .maplibregl-ctrl-attrib-inner a { color: #333; }
+#map .maplibregl-ctrl-scale { background: var(--bg); color: var(--muted); border-color: var(--muted); border-width: 0 1.5px 1.5px; border-radius: 0 0 4px 4px; font: 600 10px/1.4 inherit; opacity: .85; }
 
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
@@ -262,7 +263,7 @@ button.eta { border: 0; background: none; font: inherit; color: inherit; cursor:
 
 /* Transports en commun. */
 .transit-chip { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 66px); min-height: var(--touch); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--bg); color: var(--accent); font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
-body:is([data-screen='guidance'], [data-screen='directions'], [data-screen='draw'], [data-screen='place'], [data-screen='hike'], [data-screen='results'], [data-screen='saved'], [data-screen='offline']) .transit-chip { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 66px); min-height: var(--touch); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--bg); color: var(--accent); font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+body:is([data-screen='guidance'], [data-screen='directions'], [data-screen='draw'], [data-screen='place'], [data-screen='hike'], [data-screen='results'], [data-screen='saved'], [data-screen='offline']) .transit-chip { display: none; }
 
 /* Sortie sportive : des chiffres lisibles en courant. */
 #guide small { display: block; opacity: .85; font-size: .78rem; }

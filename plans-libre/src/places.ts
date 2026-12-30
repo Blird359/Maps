@@ -32,23 +32,40 @@ function badge({ glyph, color }: { glyph: string; color: string }) {
   return g.getImageData(0, 0, 52, 52);
 }
 
-const data = (): FeatureCollection => ({
+/** Les points sont dans leur propre source, pour se regrouper quand on recule ; les tracés à part. */
+const data = (points: boolean): FeatureCollection => ({
   type: 'FeatureCollection',
   features: folders.filter((f) => f.visible).flatMap((folder) =>
-    folder.features.map((f, i): Feature => ({ ...f, properties: { ...f.properties, folder: folder.id, index: i, icon: MARKED[folder.name]?.image ?? '' } }))),
+    folder.features.map((f, i): Feature => ({ ...f, properties: { ...f.properties, folder: folder.id, index: i, icon: MARKED[folder.name]?.image ?? '' } })))
+    .filter((f) => (f.geometry.type === 'Point') === points),
 });
 
 function draw() {
   const source = map.getSource('places') as GeoJSONSource | undefined;
-  if (source) return void source.setData(data());
-  map.addSource('places', { type: 'geojson', data: data() });
-  map.addLayer({ id: 'places-lines', type: 'line', source: 'places', filter: ['!=', ['geometry-type'], 'Point'],
+  if (source) {
+    source.setData(data(false));
+    return void (map.getSource('places-pins') as GeoJSONSource).setData(data(true));
+  }
+  map.addSource('places', { type: 'geojson', data: data(false) });
+  map.addSource('places-pins', { type: 'geojson', data: data(true), cluster: true, clusterRadius: 44, clusterMaxZoom: 13 });
+  map.addLayer({ id: 'places-lines', type: 'line', source: 'places',
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e8590c', 'line-width': 4 } });
-  map.addLayer({ id: 'places-points', type: 'circle', source: 'places', filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'icon'], '']],
+  map.addLayer({ id: 'places-points', type: 'circle', source: 'places-pins', filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'icon'], '']],
     paint: { 'circle-radius': 8, 'circle-color': '#f9ab00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
   for (const mark of Object.values(MARKED)) if (!map.hasImage(mark.image)) map.addImage(mark.image, badge(mark), { pixelRatio: 2 });
-  map.addLayer({ id: 'places-marked', type: 'symbol', source: 'places', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!=', ['get', 'icon'], '']],
+  map.addLayer({ id: 'places-marked', type: 'symbol', source: 'places-pins', filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'icon'], '']],
     layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
+  map.addLayer({ id: 'places-clusters', type: 'circle', source: 'places-pins', filter: ['has', 'point_count'],
+    paint: { 'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 22], 'circle-color': '#f9ab00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+  map.addLayer({ id: 'places-counts', type: 'symbol', source: 'places-pins', filter: ['has', 'point_count'],
+    layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-allow-overlap': true },
+    paint: { 'text-color': '#1f2329' } });
+}
+
+/** Un regroupement touché : on zoome jusqu'à ce qu'il s'ouvre. */
+export async function openCluster(id: number, center: [number, number]) {
+  const source = map.getSource('places-pins') as GeoJSONSource;
+  map.easeTo({ center, zoom: await source.getClusterExpansionZoom(id) });
 }
 
 export async function refreshPlaces() {

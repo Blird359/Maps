@@ -65,6 +65,9 @@ export async function mockProviders(context) {
       const q = new URLSearchParams(route.request().postData()).get('data');
       if (q.includes('"administrative"')) return json(route, { elements: [{ type: 'relation', id: 38, center: { lat: 45.25, lon: 5.6 },
         tags: { name: 'Isère', 'ref:INSEE': '38', 'ISO3166-2': 'FR-38', population: '1284948', wikipedia: 'fr:Isère (département)' } }] });
+      if (q.includes('subway_entrance')) return json(route, { elements: [
+        { type: 'node', id: 501, lat: 28.4647, lon: -16.2525, tags: { railway: 'subway_entrance', ref: '1', name: 'Calle Castillo', wheelchair: 'yes' } },
+        { type: 'node', id: 502, lat: 28.4641, lon: -16.2516, tags: { railway: 'subway_entrance', ref: '2', name: 'Calle San José' } }] });
       if (q.includes('subway|tram')) {
         const way = (ref, lat) => ({ type: 'way', ref, geometry: [{ lat, lon: -16.2560 }, { lat: lat + 0.0012, lon: -16.2505 }, { lat: lat + 0.0006, lon: -16.2440 }] });
         const rel = (id, ref, colour, name, members) => ({ type: 'relation', id, tags: { type: 'route', route: 'tram', ref, colour, name }, members });

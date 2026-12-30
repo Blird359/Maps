@@ -8,7 +8,7 @@ import { initShadows } from './ui/shadows';
 import { showLayers } from './ui/layers';
 import { initTrips } from './ui/trips';
 import { initPwa } from './pwa';
-import { folders, initPlaces } from './places';
+import { folders, initPlaces, openCluster } from './places';
 import { initPoiLayer } from './poi-layer';
 import { bestPoi, poiDetail } from './poi';
 import { CATEGORIES, categoryOf } from './categories';
@@ -57,7 +57,7 @@ initShadows();
 initAdmin();
 initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
-initTransit();
+initTransit((to) => showDirections(to));
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -133,7 +133,8 @@ map.on('click', (e) => {
   if (transitClick(e)) return;
   const { x, y } = e.point;
   const features = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]]);
-  const hit = features.find((f) => f.source === 'places');
+  const hit = features.find((f) => f.source === 'places' || f.source === 'places-pins');
+  if (hit?.properties.cluster) { haptic(); return void openCluster(hit.properties.cluster_id as number, (hit.geometry as unknown as { coordinates: [number, number] }).coordinates); }
   if (hit && folders.some((f) => f.id === hit.properties.folder)) return openFeature(hit.properties.folder as string, hit.properties.index as number);
   const area = features.find((f) => f.layer.id === 'admin-names');
   const found = area && adminAt(area.properties.index as number);

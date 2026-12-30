@@ -473,6 +473,35 @@ await run('transports : lignes en couleur et horaires', {}, async ({ page, conte
   await page.getByText(/en direct/).first().waitFor();
   await settle(page, 700);
   await shot(page, '42-horaires');
+  // Les sorties de la station sont listées sous les horaires, et posées sur la carte de près.
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.evaluate(() => window.__map.jumpTo({ center: [-16.2521, 28.4644], zoom: 17.3 }));
+  await page.waitForFunction(() => window.__map.getLayer('exits') && window.__map.queryRenderedFeatures({ layers: ['exits'] }).length === 2);
+  await settle(page, 1500);
+  await shot(page, '42b-sorties');
+  const exit = await page.evaluate(() => window.__map.project([-16.2525, 28.4647]));
+  await page.mouse.click(exit.x, exit.y);
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.locator('.dialog').getByRole('button', { name: 'Itinéraire' }).waitFor();
+});
+
+await run('points enregistrés : regroupés de loin', {}, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await settle(page, 2000);
+  await page.locator('#tabbar button[data-tab="saved"]').dispatchEvent('click');
+  const rows = Array.from({ length: 6 }, (_, i) => `Point ${i},${28.4636 + i * 0.0003},${-16.2518 + i * 0.0004}`);
+  await page.locator('#sheet input[type=file]').setInputFiles({ name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from(['name,lat,lon', ...rows].join('\n')) });
+  await page.getByRole('button', { name: /points 6 éléments/ }).waitFor();
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await settle(page);
+  await page.evaluate(() => window.__map.jumpTo({ center: [-16.2508, 28.4643], zoom: 11 }));
+  await page.waitForFunction(() => window.__map.queryRenderedFeatures({ layers: ['places-clusters'] })[0]?.properties.point_count === 6);
+  await settle(page);
+  await shot(page, '45-regroupes');
+  const at = await page.evaluate(() => window.__map.project(window.__map.queryRenderedFeatures({ layers: ['places-clusters'] })[0].geometry.coordinates));
+  await page.mouse.click(at.x, at.y);
+  await page.waitForFunction(() => window.__map.getZoom() > 13 && window.__map.queryRenderedFeatures({ layers: ['places-points'] }).length === 6);
 });
 
 await run('options du trajet', {}, async ({ page, context, url }) => {
