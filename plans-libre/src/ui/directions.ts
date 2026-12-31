@@ -28,8 +28,8 @@ import { actions, button, caption, dialog, header, heading, iconButton, note, pl
 import { openSheet, closeSheet, sheetPadding } from './sheet';
 import { back, current, push, reset } from './nav-stack';
 import { openSearch } from './search';
-import { icon } from './icons';
-import { haptic } from './haptics';
+import { icon } from '../icons';
+import { haptic } from '../haptics';
 
 const MODE_ICONS = { auto: 'car', pedestrian: 'walk', bicycle: 'bike' } as const;
 const ORDER: Mode[] = ['auto', 'pedestrian', 'bicycle'];

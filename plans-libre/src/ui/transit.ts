@@ -7,12 +7,13 @@ import { distance } from '../geo';
 import { exitTitle, fetchExits, type Exit } from '../transit/exits';
 import { fetchNetwork, MODE_LABEL, textOn, type BBox, type Line, type Network } from '../transit/lines';
 import { fetchDepartures, fetchStops, groupDepartures, waitLabel, type TransitStop } from '../transit/times';
+import { setTimetableStops, stationAt, STATION_LAYER } from '../map-rules/station-layer';
 import { actions, badge, button, dialog, heading, infoRow, note, noteWith, row } from './kit';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 const MIN_LINES = 10.5, MIN_BUS = 13.5, MIN_STOPS = 13.5;
-// Les sorties de métro : de près, un peu plus tôt en mode Transports.
-const exitZoom = () => (prefs.transit ? 15.5 : 16.5);
+// Les sorties seulement quand on regarde la station de près.
+const exitZoom = () => (prefs.transit ? 16.5 : 17);
 let exits: Exit[] = [];
 let exitsArea: BBox | null = null;
 let exitRequest: AbortController | null = null;
@@ -49,15 +50,12 @@ function paint() {
   const lines = { type: 'FeatureCollection' as const, features: (active() ? network.segments : []).map((s) => ({
     type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: s.coords },
     properties: { id: s.line.id, ref: s.line.ref, color: s.line.color, offset: s.offset, bus: s.line.mode === 'bus' || s.line.mode === 'trolleybus' } })) };
-  const points = { type: 'FeatureCollection' as const, features: (active() && map.getZoom() >= MIN_STOPS ? stops : []).map((s, index) => ({
-    type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [s.lon, s.lat] }, properties: { index, name: s.name } })) };
+  setTimetableStops(active() && map.getZoom() >= MIN_STOPS ? stops.map((s) => ({ ...s, kind: 'bus' as const })) : []);
   const source = map.getSource('gtfs-lines') as GeoJSONSource | undefined;
   if (source) {
     source.setData(lines);
-    (map.getSource('gtfs-stops') as GeoJSONSource).setData(points);
   } else if (active()) {
     map.addSource('gtfs-lines', { type: 'geojson', data: lines });
-    map.addSource('gtfs-stops', { type: 'geojson', data: points });
     const layout = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
     const width = ['interpolate', ['linear'], ['zoom'], 10, ['case', ['get', 'bus'], 1, 2.5], 16, ['case', ['get', 'bus'], 3, 6]] as never;
     const offset = ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'offset'], 2.5], 16, ['*', ['get', 'offset'], 6]] as never;
@@ -67,22 +65,16 @@ function paint() {
     map.addLayer({ id: 'gtfs-refs', type: 'symbol', source: 'gtfs-lines', minzoom: 13,
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 280, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 11 },
       paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
-    map.addLayer({ id: 'gtfs-stops', type: 'circle', source: 'gtfs-stops',
-      paint: { 'circle-color': '#fff', 'circle-stroke-color': '#1f2329', 'circle-stroke-width': 2,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 13.5, 3.5, 17, 7] } });
-    map.addLayer({ id: 'gtfs-names', type: 'symbol', source: 'gtfs-stops', minzoom: 14.5,
-      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-padding': 12, 'text-max-width': 8 },
-      paint: { 'text-color': '#0d47a1', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
   }
-  hideDoubles(points.features.length > 0, lines.features.length > 0);
+  hideDoubles(lines.features.length > 0);
   if (map.getLayer('gtfs-lines'))
     map.setPaintProperty('gtfs-lines', 'line-opacity', selected ? ['case', ['==', ['get', 'id'], selected], 1, 0.15] : 0.95);
 }
 
-/** Nos arrêts réunis et nos lignes remplacent les points et tracés du fond de carte, pour ne rien montrer deux fois. */
-function hideDoubles(stopsShown: boolean, linesShown: boolean) {
-  for (const [hidden, ids] of [[stopsShown, ['transit-bus', 'transit-stations']], [linesShown, ['transit-route-casing', 'transit-route-colors']]] as const)
-    for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', hidden ? 'none' : 'visible');
+/** Nos lignes remplacent les tracés du fond de carte, pour ne rien montrer deux fois. */
+function hideDoubles(linesShown: boolean) {
+  for (const id of ['transit-route-casing', 'transit-route-colors'])
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', linesShown ? 'none' : 'visible');
 }
 
 /** Petit carré bleu portant le numéro de la sortie. */
@@ -112,7 +104,7 @@ function paintExits() {
   if (image && !map.hasImage('exit')) map.addImage('exit', image, { pixelRatio: 2 });
   map.addSource('exits', { type: 'geojson', data });
   map.addLayer({ id: 'exits', type: 'symbol', source: 'exits',
-    layout: { 'icon-image': 'exit', 'icon-allow-overlap': true, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true },
+    layout: { 'icon-image': 'exit', 'icon-padding': 4, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 11 },
     paint: { 'text-color': '#fff' } });
   map.addLayer({ id: 'exit-names', type: 'symbol', source: 'exits', minzoom: 17.5,
     layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 8 },
@@ -195,12 +187,14 @@ export function transitClick(e: MapMouseEvent): boolean {
     const x = at && exits[at.properties.index as number];
     if (x) { haptic(); showExit(x); return true; }
   }
-  if (!active() || !map.getLayer('gtfs-stops')) return false;
-  const hit = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['gtfs-stops'] })[0];
-  const stop = hit && stops[hit.properties.index as number];
+  if (!map.getLayer(STATION_LAYER)) return false;
+  const hit = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: [STATION_LAYER] })[0];
+  const stop = hit && stationAt(hit.properties.index as number);
   if (!stop) return false;
   haptic();
-  showDepartures(stop);
+  // Sans identifiant d'horaires, on ouvre la station comme un lieu.
+  if (!stop.id || !prefs.transitOnline) go({ lon: stop.lon, lat: stop.lat, name: stop.name });
+  else showDepartures({ ...stop, id: stop.id });
   return true;
 }
 

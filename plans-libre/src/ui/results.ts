@@ -14,7 +14,7 @@ import { openSheet, sheetPadding } from './sheet';
 import { current, back, push } from './nav-stack';
 import { showPlace } from './place';
 import { catBadge } from './search';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 import { CRITERIA, evaluate, rank } from '../filters/criteria';
 
 export function showResults(cat: Category) {

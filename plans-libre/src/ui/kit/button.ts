@@ -1,6 +1,6 @@
 import { h } from '../../dom';
-import { icon, type IconName } from '../icons';
-import { haptic } from '../haptics';
+import { icon, type IconName } from '../../icons';
+import { haptic } from '../../haptics';
 
 /** `secondary` par défaut. Un écran n'a qu'une action `primary`. */
 export type Variant = 'primary' | 'secondary' | 'danger';

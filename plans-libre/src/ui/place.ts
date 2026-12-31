@@ -2,8 +2,8 @@ import { Marker } from 'maplibre-gl';
 import { h, toast } from '../dom';
 import { map } from '../map';
 import { CATEGORIES } from '../categories';
-import { newFolder, saveFolder } from '../store';
-import { folders, refreshPlaces } from '../places';
+import { LIST_NAMES, saveTo } from '../save';
+import { folders } from '../places';
 import { fetchPlaceInfo, safePhone, safeWebsite, toPlaceInfo, type PlaceInfo } from '../place-info';
 import { fetchPhotos } from '../photos';
 import { fetchReviews, type Reviews } from '../reviews';
@@ -14,37 +14,20 @@ import { distance } from '../geo';
 import { lastFix } from '../location';
 import { formatDistance } from '../routing';
 import type { Place } from '../place';
-import { icon, type IconName } from './icons';
+import { icon, type IconName } from '../icons';
 import { actions, button, caption, dialog, header, iconButton, linkButton, linkRow, note, row, tabs, title } from './kit';
 import { openSheet, sheetPadding } from './sheet';
 import { criteriaSection } from './criteria';
 import { parkAt } from './car';
 import { back, push } from './nav-stack';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 let marker: Marker | null = null;
 let directions: (to: Place, start: boolean) => void = () => {};
 export const onDirections = (fn: typeof directions) => (directions = fn);
 
-async function saveTo(place: Place, name: string) {
-  const folder = folders.find((f) => f.name === name) ?? newFolder(name);
-  const feature = { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [place.lon, place.lat] },
-    properties: { name: place.name, description: place.detail } };
-  // Domicile et Travail ne désignent qu'un seul lieu.
-  const single = name === 'Domicile' || name === 'Travail';
-  await saveFolder({ ...folder, features: single ? [feature] : [...folder.features, feature] });
-  // Un lieu ne peut pas être à la fois « À essayer » et « Déjà fait ».
-  const other = name === 'Déjà fait' ? 'À essayer' : name === 'À essayer' ? 'Déjà fait' : null;
-  const old = folders.find((f) => f.name === other);
-  if (old) await saveFolder({ ...old, features: old.features.filter((f) => !(f.properties.name === place.name
-    && f.geometry.type === 'Point' && distance(f.geometry.coordinates as [number, number], [place.lon, place.lat]) < 30)) });
-  await refreshPlaces();
-  haptic('success');
-  toast(`Enregistré dans « ${name} ».`);
-}
-
 function chooseList(place: Place) {
-  const names = [...new Set(['Favoris', 'À essayer', 'Déjà fait', 'Domicile', 'Travail', ...folders.map((f) => f.name)])];
+  const names = [...new Set([...LIST_NAMES, ...folders.map((f) => f.name)])];
   const d = dialog('Enregistrer dans', ...names.map((n) =>
     row(n === 'Domicile' ? 'home' : n === 'Travail' ? 'work' : 'bookmark', n, null, () => { d.close(); void saveTo(place, n); })),
     row('plus', 'Nouvelle liste…', null, () => {

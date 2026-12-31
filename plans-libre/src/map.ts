@@ -8,6 +8,7 @@ import { bounds, zoneAt } from './coverage';
 import { IMAGERY, imageryAt, WORLD, WORLD_FADE } from './layers';
 import { buildStyle } from './map-style';
 import { transitRouteCasingLayer, transitRouteColorLayer } from './transit-style';
+import { applyPoiFilter } from './poi-layer';
 import { isDark, onPrefs, prefs, resolveMapStyle, type Prefs } from './prefs';
 import { settings, toast } from './dom';
 
@@ -135,8 +136,8 @@ function drop(id: string) {
   if (map.getSource(id)) map.removeSource(id);
 }
 
-/** Mode « Transports » : voies ferrées, métro, tramway, gares, puis arrêts de bus de près. */
-const TRANSIT = ['transit-rail', 'transit-route-casing', 'transit-route-colors', 'transit-bus', 'transit-stations'];
+/** Mode « Transports » : voies ferrées, métro et tramway. Les stations sont dans `map-rules/station-layer`. */
+const TRANSIT = ['transit-rail', 'transit-route-casing', 'transit-route-colors'];
 function syncTransit() {
   if (!prefs.transit) return TRANSIT.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
   if (map.getLayer('transit-rail')) return;
@@ -147,16 +148,6 @@ function syncTransit() {
       'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 12, 1.2, 18, 2.8], 'line-dasharray': [3, 2] } }, before);
   map.addLayer(transitRouteCasingLayer, before);
   map.addLayer(transitRouteColorLayer, before);
-  map.addLayer({ id: 'transit-bus', type: 'circle', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16,
-    filter: ['==', ['get', 'class'], 'bus'],
-    paint: { 'circle-radius': 4, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff', 'circle-color': '#00897b' } });
-  // Icône et nom dans la même couche : les doublons proches d'une gare se masquent d'eux-mêmes.
-  map.addLayer({ id: 'transit-stations', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 11,
-    filter: ['match', ['get', 'class'], ['railway', 'ferry_terminal'], true, false],
-    layout: { 'icon-image': ['match', ['get', 'class'], 'ferry_terminal', 'stop-ferry', 'stop-rail'], 'icon-padding': 14,
-      'text-field': ['step', ['zoom'], '', 13.5, ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12,
-      'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-optional': true, 'text-padding': 14 },
-    paint: { 'text-color': '#0d47a1', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
 }
 
 export function applyLayers() {
@@ -171,9 +162,9 @@ export function applyLayers() {
   map.setTerrain(is3d ? { source: 'terrain-dem', exaggeration: 1.2 } : null);
   if (map.getLayer('poi')) {
     // En mode Transports, les commerces s'effacent jusqu'à ce qu'on regarde une rue de près.
-    map.setLayerZoomRange('poi', prefs.transit ? 16.5 : 14, 24);
+    map.setLayerZoomRange('poi', prefs.transit ? 17 : 14, 24);
     map.setLayoutProperty('poi', 'visibility', prefs.poi === 'aucun' ? 'none' : 'visible');
-    map.setFilter('poi', ['all', ['has', 'name'], ['<=', ['coalesce', ['get', 'rank'], 99], prefs.poi === 'peu' ? 8 : 60]]);
+    if (prefs.poi !== 'aucun') applyPoiFilter();
   }
 }
 

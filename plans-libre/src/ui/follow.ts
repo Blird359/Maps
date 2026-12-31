@@ -17,7 +17,7 @@ import type { LngLat } from '../geo';
 import { actions, button, dialog, metrics, note, paragraph, row } from './kit';
 import { closeSheet } from './sheet';
 import { push, reset } from './nav-stack';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 import { drawTrail, fitTrail } from './trail-map';
 import { showSafety, shareText } from './safety';
 import { etaMessage } from './guide-menu';

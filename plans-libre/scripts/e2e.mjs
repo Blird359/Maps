@@ -561,3 +561,225 @@ await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, a
     execSync('npx vite build', { stdio: 'ignore' });
   }
 });
+
+// ---------- Nouvelle interface (next.html) ----------
+const next = (url, hash = HERE) => `${url}next.html${hash}`;
+
+await run('nouvelle : catégorie, fiche, avis, retour', {}, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 3000);
+  await shot(page, 'n01-accueil');
+  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.locator('.result', { hasText: 'La Cazuela' }).waitFor();
+  await settle(page);
+  assert.equal(await page.locator('.result-pin').count(), 4);
+  await shot(page, 'n02-restaurants');
+  await page.locator('.result', { hasText: 'La Cazuela' }).click();
+  await page.locator('.rating b').waitFor();
+  assert.equal(await page.locator('.rating b').innerText(), '4,5');
+  assert.equal(await page.locator('.result-pin').count(), 0, 'les pastilles sont retirées sous la fiche');
+  await settle(page);
+  await shot(page, 'n03-fiche');
+  await page.getByRole('tab', { name: 'Avis' }).click();
+  assert.match(await page.locator('.sheet').innerText(), /papas arrugadas/);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.result').first().waitFor();
+  assert.equal(await page.locator('.result-pin').count(), 4);
+  await page.goBack();
+  await settle(page);
+  assert.equal(await page.isVisible('.sheet'), false);
+  assert.ok(await page.isVisible('.searchbox'));
+  assert.equal(await page.locator('.result-pin').count(), 0);
+});
+
+await run('nouvelle : recherche, fiche, enregistrer', {}, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.click('.searchbox');
+  await settle(page, 500);
+  await shot(page, 'n04-recherche');
+  await page.fill('.search-input', 'chauss');
+  await page.locator('.page .row', { hasText: 'Chaussures' }).waitFor();
+  await page.fill('.search-input', 'plaza');
+  await page.locator('.page .row', { hasText: 'Plaza de España' }).click();
+  await settle(page);
+  assert.equal(await page.locator('img[src="x"]').count(), 0, 'le texte externe reste du texte');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.locator('.dialog .row', { hasText: 'Domicile' }).click();
+  await page.getByText('Enregistré dans « Domicile ».').waitFor();
+  await shot(page, 'n05-enregistre');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  // Retour à la recherche, saisie conservée.
+  assert.equal(await page.inputValue('.search-input'), 'plaza');
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await settle(page, 500);
+  await page.click('.searchbox');
+  await page.locator('.page .row', { hasText: 'Domicile' }).waitFor();
+});
+
+await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'dark', device: 'iPhone SE' }, async ({ page, url }) => {
+  await page.goto(next(url, '#14/28.4650/-16.2510'));
+  await settle(page, 2500);
+  await page.locator('.monument', { hasText: 'Auditorio' }).click({ timeout: 8000 });
+  await page.getByText('Texte simulé de Wikipédia.').waitFor();
+  assert.ok(await page.locator('.sheet').getByRole('button', { name: 'Itinéraire' }).isVisible());
+  await settle(page);
+  await shot(page, 'n06-monument-sombre');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.locator('.result').first().waitFor();
+  await settle(page);
+  await shot(page, 'n07-resultats-sombre');
+});
+
+await run('nouvelle : servie malgré le service worker', { serviceWorkers: 'allow' }, async ({ page, url }) => {
+  await page.goto(url + HERE);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await settle(page);
+  await page.goto(next(url));
+  await page.locator('.searchbox').waitFor();
+});
+
+const menu = async (page, label) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.locator('.dialog .tile', { hasText: label }).click();
+  await settle(page, 700);
+};
+
+await run('nouvelle : itinéraire et guidage', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.fill('.search-input', 'plaza');
+  await page.locator('.page .row', { hasText: 'Plaza de España' }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
+  await settle(page);
+  await shot(page, 'n08-itineraire');
+  await page.getByRole('button', { name: 'Démarrer' }).click();
+  await context.setGeolocation({ latitude: 28.46265, longitude: -16.2530, accuracy: 6 });
+  await settle(page, 3500);
+  assert.match(await page.locator('.maneuver').innerText(), /Tournez à droite/);
+  await shot(page, 'n09-guidage');
+  await page.getByRole('button', { name: 'Options du trajet' }).click();
+  await shot(page, 'n10-options');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await settle(page, 1000);
+  assert.equal(await page.locator('.maneuver').count(), 0);
+  assert.ok(await page.isVisible('.searchbox'));
+  assert.equal(await page.evaluate(async () => (await window.__map.getSource('route').getData()).features.length), 0, 'plus de trait bleu');
+});
+
+await run('nouvelle : zone hors ligne', {}, async ({ page, url }) => {
+  await page.goto(next(url, '#14/28.4636/-16.2518'));
+  await settle(page, 2000);
+  await menu(page, 'Hors ligne');
+  await page.getByRole('button', { name: 'Sélectionner une zone' }).click();
+  await settle(page, 500);
+  await page.mouse.move(70, 180);
+  await page.mouse.down();
+  await page.mouse.move(320, 430, { steps: 8 });
+  await page.mouse.up();
+  await settle(page, 500);
+  await shot(page, 'n11-rectangle');
+  await page.getByRole('button', { name: 'Télécharger' }).click();
+  await page.getByText('Zone 1').waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n12-zones');
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Supprimer Zone 1' }).click();
+  await settle(page, 1000);
+  assert.equal(await page.evaluate(() => caches.has('plans-offline')), false);
+});
+
+await run('nouvelle : randonnée et suivi', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(next(url, '#15/28.4650/-16.2515'));
+  await settle(page, 2000);
+  await menu(page, 'Randonnée');
+  await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
+  await page.waitForFunction(() => !!window.__map.getLayer('slopes'));
+  await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
+  await page.locator('.sheet .row', { hasText: 'Sendero de Anaga' }).click();
+  await page.locator('.profile').waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n13-sentier');
+  await page.getByRole('button', { name: 'Suivre' }).click();
+  await page.getByText('restants').first().waitFor();
+  await settle(page);
+  await shot(page, 'n14-suivi');
+  await page.getByRole('button', { name: 'Grand écran' }).click();
+  await shot(page, 'n15-grand-ecran');
+  assert.equal(await page.isVisible('.sport'), false, 'rien ne recouvre le grand écran');
+  await page.locator('.eco').getByRole('button', { name: 'Carte' }).click();
+  const end = await page.getByRole('button', { name: 'Terminer' }).boundingBox();
+  assert.ok(end && end.x >= 0 && end.x + end.width <= page.viewportSize().width, '« Terminer » est à l’écran');
+  await page.getByRole('button', { name: 'Terminer' }).click();
+  await settle(page);
+  assert.equal(await page.locator('.sport').count(), 0);
+});
+
+await run('nouvelle : menu, réglages, calques, enregistrés, voiture', { device: 'iPhone SE' }, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await shot(page, 'n16-menu');
+  await page.locator('.dialog .tile', { hasText: 'Réglages' }).click();
+  await page.locator('summary', { hasText: 'Apparence' }).click();
+  await page.locator('.segmented button', { hasText: 'Sombre' }).first().click();
+  await settle(page, 700);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await shot(page, 'n17-reglages');
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await page.getByRole('button', { name: 'Type de carte' }).click();
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await settle(page, 700);
+  await shot(page, 'n18-calques');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await menu(page, 'Enregistrés');
+  await page.locator('input[type=file]').setInputFiles('tests/fixtures/points.gpx');
+  await page.locator('.sheet .row', { hasText: 'points' }).waitFor();
+  await shot(page, 'n19-enregistres');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await menu(page, 'Voiture');
+  await page.getByRole('button', { name: 'Mémoriser ma place' }).click();
+  await page.locator('.car-pin').waitFor();
+  await shot(page, 'n20-voiture');
+});
+
+await run('nouvelle : transports, lignes, horaires, sorties', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(next(url, '#15/28.4650/-16.2505'));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Type de carte' }).click();
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: /lignes? ici/ }).waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n40-lignes');
+  await page.getByRole('button', { name: /lignes? ici/ }).click();
+  await settle(page, 600);
+  await shot(page, 'n41-liste');
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await settle(page, 600);
+  const at = await page.evaluate(() => window.__map.project([-16.2521, 28.4644]));
+  await page.mouse.click(at.x, at.y);
+  await page.getByText(/Intercambiador/).first().waitFor();
+  await page.getByText(/en direct/).first().waitFor();
+  await settle(page, 700);
+  await shot(page, 'n42-horaires');
+  // Les sorties de la station sont listées sous les horaires, et posées sur la carte de près.
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.evaluate(() => window.__map.jumpTo({ center: [-16.2521, 28.4644], zoom: 17.3 }));
+  await page.waitForFunction(() => window.__map.getLayer('exits') && window.__map.queryRenderedFeatures({ layers: ['exits'] }).length === 2);
+  await settle(page, 1500);
+  await shot(page, 'n42b-sorties');
+  const exit = await page.evaluate(() => window.__map.project([-16.2525, 28.4647]));
+  await page.mouse.click(exit.x, exit.y);
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.locator('.dialog').getByRole('button', { name: 'Itinéraire' }).waitFor();
+});

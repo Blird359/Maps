@@ -1,0 +1,252 @@
+/** Mode « Transports » : lignes en couleur, arrêts et prochains passages. */
+import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
+import { el, mount } from '../fw/dom';
+import { toast } from '../dom';
+import { map, onStyle, styleReady } from '../map';
+import { onPrefs, prefs } from '../prefs';
+import { distance } from '../geo';
+import { exitTitle, fetchExits, type Exit } from '../transit/exits';
+import { fetchNetwork, MODE_LABEL, textOn, type BBox, type Line, type Network } from '../transit/lines';
+import { fetchDepartures, fetchStops, groupDepartures, waitLabel, type TransitStop } from '../transit/times';
+import { setTimetableStops, stationAt, STATION_LAYER } from '../map-rules/station-layer';
+import { actions, button, colorBadge, heading, modal, note, row, status } from './ui';
+import { showDirections } from './directions';
+import { getApp } from './nav';
+import { haptic } from '../haptics';
+
+const MIN_LINES = 10.5, MIN_BUS = 13.5, MIN_STOPS = 13.5;
+// Les sorties seulement quand on regarde la station de près.
+const exitZoom = () => (prefs.transit ? 16.5 : 17);
+let exits: Exit[] = [];
+let exitsArea: BBox | null = null;
+let exitRequest: AbortController | null = null;
+const go = (to: { lon: number; lat: number; name: string }) => showDirections(to);
+let network: Network = { lines: [], segments: [] };
+let stops: TransitStop[] = [];
+let linesArea: { box: BBox; buses: boolean } | null = null;
+let stopsArea: BBox | null = null;
+let selected: string | null = null;
+let lineRequest: AbortController | null = null;
+let stopRequest: AbortController | null = null;
+let timer: number | undefined;
+let lineChip: HTMLButtonElement | null = null;
+let lastError = 0;
+let retryAfter = 0; // après un échec, on ne relance pas les serveurs à chaque geste
+
+const active = () => prefs.transit && prefs.transitOnline;
+const inside = (a: BBox, b: BBox) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+function view(margin: number): BBox {
+  const b = map.getBounds();
+  const x = (b.getEast() - b.getWest()) * margin, y = (b.getNorth() - b.getSouth()) * margin;
+  return [b.getWest() - x, b.getSouth() - y, b.getEast() + x, b.getNorth() + y];
+}
+const fail = (e: unknown) => {
+  if ((e as Error).name === 'AbortError') return;
+  retryAfter = Date.now() + 30_000;
+  if (Date.now() - lastError < 30_000) return;
+  lastError = Date.now();
+  toast((e as Error).message, 5000);
+};
+
+function paint() {
+  if (!styleReady()) return;
+  const lines = { type: 'FeatureCollection' as const, features: (active() ? network.segments : []).map((s) => ({
+    type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: s.coords },
+    properties: { id: s.line.id, ref: s.line.ref, color: s.line.color, offset: s.offset, bus: s.line.mode === 'bus' || s.line.mode === 'trolleybus' } })) };
+  setTimetableStops(active() && map.getZoom() >= MIN_STOPS ? stops.map((s) => ({ ...s, kind: 'bus' as const })) : []);
+  const source = map.getSource('gtfs-lines') as GeoJSONSource | undefined;
+  if (source) {
+    source.setData(lines);
+  } else if (active()) {
+    map.addSource('gtfs-lines', { type: 'geojson', data: lines });
+    const layout = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
+    const width = ['interpolate', ['linear'], ['zoom'], 10, ['case', ['get', 'bus'], 1, 2.5], 16, ['case', ['get', 'bus'], 3, 6]] as never;
+    const offset = ['interpolate', ['linear'], ['zoom'], 10, ['*', ['get', 'offset'], 2.5], 16, ['*', ['get', 'offset'], 6]] as never;
+    const before = map.getLayer('road-name') ? 'road-name' : undefined;
+    map.addLayer({ id: 'gtfs-lines', type: 'line', source: 'gtfs-lines', layout,
+      paint: { 'line-color': ['get', 'color'], 'line-width': width, 'line-offset': offset } }, before);
+    map.addLayer({ id: 'gtfs-refs', type: 'symbol', source: 'gtfs-lines', minzoom: 13,
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 280, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 11 },
+      paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+  }
+  hideDoubles(lines.features.length > 0);
+  if (map.getLayer('gtfs-lines'))
+    map.setPaintProperty('gtfs-lines', 'line-opacity', selected ? ['case', ['==', ['get', 'id'], selected], 1, 0.15] : 0.95);
+}
+
+/** Nos lignes remplacent les tracés du fond de carte, pour ne rien montrer deux fois. */
+function hideDoubles(linesShown: boolean) {
+  for (const id of ['transit-route-casing', 'transit-route-colors'])
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', linesShown ? 'none' : 'visible');
+}
+
+/** Petit carré bleu portant le numéro de la sortie. */
+function exitBadge() {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 40 });
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#003ca6';
+  g.strokeStyle = '#fff';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.roundRect(3, 3, 34, 34, 9);
+  g.fill();
+  g.stroke();
+  return g.getImageData(0, 0, 40, 40);
+}
+
+function paintExits() {
+  if (!styleReady()) return;
+  const data = { type: 'FeatureCollection' as const, features: (prefs.transitOnline && map.getZoom() >= exitZoom() ? exits : []).map((x, index) => ({
+    type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [x.lon, x.lat] },
+    properties: { index, ref: x.ref || '↑', label: x.name } })) };
+  const source = map.getSource('exits') as GeoJSONSource | undefined;
+  if (source) return void source.setData(data);
+  if (!data.features.length) return;
+  const image = exitBadge();
+  if (image && !map.hasImage('exit')) map.addImage('exit', image, { pixelRatio: 2 });
+  map.addSource('exits', { type: 'geojson', data });
+  map.addLayer({ id: 'exits', type: 'symbol', source: 'exits',
+    layout: { 'icon-image': 'exit', 'icon-padding': 4, 'text-field': ['get', 'ref'], 'text-font': ['Noto Sans Bold'], 'text-size': 11 },
+    paint: { 'text-color': '#fff' } });
+  map.addLayer({ id: 'exit-names', type: 'symbol', source: 'exits', minzoom: 17.5,
+    layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 8 },
+    paint: { 'text-color': '#003ca6', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+}
+
+const exitSub = (x: Exit, extra?: string) =>
+  [x.name, x.wheelchair === true ? 'accessible en fauteuil' : x.wheelchair === false ? 'non accessible en fauteuil' : null, extra].filter(Boolean).join(' · ');
+const toExit = (x: Exit) => ({ lon: x.lon, lat: x.lat, name: [exitTitle(x), x.name].filter(Boolean).join(' · ') });
+
+function showExit(x: Exit) {
+  const d = modal(exitTitle(x), note(exitSub(x) || 'Aucun détail connu dans OpenStreetMap.'),
+    actions(button('Itinéraire', () => { d.close(); go(toExit(x)); }, { icon: 'directions', primary: true })),
+    note('Source : OpenStreetMap.'));
+}
+
+/** Les sorties à moins de 250 m d'un arrêt, sous ses horaires. */
+async function stationExits(stop: TransitStop, into: HTMLElement, close: () => void, signal: AbortSignal) {
+  const dy = 250 / 111_320, dx = dy / Math.cos((stop.lat * Math.PI) / 180);
+  const at: [number, number] = [stop.lon, stop.lat];
+  try {
+    const near = (await fetchExits([stop.lon - dx, stop.lat - dy, stop.lon + dx, stop.lat + dy], signal))
+      .map((x) => ({ x, m: distance(at, [x.lon, x.lat]) })).filter((n) => n.m <= 250)
+      .sort((a, b) => a.x.ref.localeCompare(b.x.ref, 'fr', { numeric: true }) || a.m - b.m);
+    if (!near.length) return;
+    mount(into, heading('Sorties'), near.map(({ x, m }) =>
+      row(colorBadge(x.ref || '↑', '#003ca6'), exitTitle(x), exitSub(x, `${Math.round(m / 10) * 10} m`), () => { close(); go(toExit(x)); })));
+  } catch { /* les horaires restent affichés */ }
+}
+
+function showChip() {
+  const on = active() && network.lines.length > 0 && map.getZoom() >= MIN_LINES;
+  if (!on) { lineChip?.remove(); lineChip = null; return; }
+  if (!lineChip) {
+    lineChip = el('button', { type: 'button', class: 'transit-chip', onclick: showLines });
+    document.body.append(lineChip);
+  }
+  const one = selected && network.lines.find((l) => l.id === selected);
+  lineChip.textContent = one ? `Ligne ${one.ref} · tout revoir` : `${network.lines.length} ligne${network.lines.length > 1 ? 's' : ''} ici`;
+}
+
+function showLines() {
+  if (selected) { selected = null; paint(); showChip(); return; }
+  const pick = (l: Line) => { d.close(); selected = l.id; haptic('tap'); paint(); showChip(); };
+  const d = modal('Lignes dans ce secteur',
+    network.lines.map((l) => row(colorBadge(l.ref, l.color, textOn(l.color)), l.name, MODE_LABEL[l.mode] ?? l.mode, () => pick(l))),
+    map.getZoom() < MIN_BUS ? note('Zoomez pour voir aussi les bus.') : null,
+    note('Tracés et couleurs : OpenStreetMap.'));
+}
+
+export function showDepartures(stop: TransitStop) {
+  const list = el('div', null, status('Chargement des horaires…'));
+  const controller = new AbortController();
+  const load = async () => {
+    try {
+      const departures = await fetchDepartures(stop.id, controller.signal, stop.radius);
+      if (!departures.length) return mount(list, note('Aucun passage prévu connu pour cet arrêt.'));
+      mount(list, groupDepartures(departures).map((group) => {
+        const first = group[0]!;
+        const delay = Math.round((first.time.getTime() - first.scheduled.getTime()) / 60_000);
+        const state = first.cancelled ? 'supprimé' : !first.realTime ? 'horaire théorique' : delay ? `en direct, ${delay > 0 ? '+' : ''}${delay} min` : 'en direct, à l’heure';
+        return row(colorBadge(first.line, first.color, first.textColor), first.headsign, [state, first.track ? `voie ${first.track}` : null].filter(Boolean).join(' · '), undefined,
+          el('span', { class: 'waits' }, group.map((d) => el('span', { class: d.cancelled ? 'cancelled' : d.realTime ? 'live' : '' }, waitLabel(d)))));
+      }));
+    } catch (e) {
+      if (!controller.signal.aborted) mount(list, status((e as Error).message));
+    }
+  };
+  const ways = el('div');
+  const d = modal(stop.name, list, actions(button('Actualiser', () => void load(), { icon: 'history' })), ways,
+    el('p', { class: 'note' }, 'Horaires : ', el('a', { href: 'https://transitous.org/sources/', target: '_blank', rel: 'noopener' }, 'Transitous et les réseaux'), '.'));
+  void load();
+  void stationExits(stop, ways, () => d.close(), controller.signal);
+}
+
+/** Arrêt touché sur la carte : ouvre ses horaires et renvoie true. */
+export function transitClick(e: MapMouseEvent): boolean {
+  if (map.getLayer('exits')) {
+    const at = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['exits'] })[0];
+    const x = at && exits[at.properties.index as number];
+    if (x) { haptic(); showExit(x); return true; }
+  }
+  if (!map.getLayer(STATION_LAYER)) return false;
+  const hit = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: [STATION_LAYER] })[0];
+  const stop = hit && stationAt(hit.properties.index as number);
+  if (!stop) return false;
+  haptic();
+  // Sans identifiant d'horaires, on ouvre la station comme un lieu.
+  if (!stop.id || !prefs.transitOnline) getApp().openPlace({ lon: stop.lon, lat: stop.lat, name: stop.name });
+  else showDepartures({ ...stop, id: stop.id });
+  return true;
+}
+
+async function refreshExits() {
+  if (!prefs.transitOnline || !styleReady() || map.getZoom() < exitZoom() || (exitsArea && inside(view(0), exitsArea))) return paintExits();
+  exitRequest?.abort();
+  exitRequest = new AbortController();
+  const box = view(0.5);
+  try {
+    exits = await fetchExits(box, exitRequest.signal);
+    exitsArea = box;
+  } catch (e) { fail(e); }
+  paintExits();
+}
+
+async function refresh() {
+  if (Date.now() >= retryAfter) void refreshExits();
+  if (!active() || !styleReady()) { paint(); return showChip(); }
+  if (Date.now() < retryAfter) return;
+  const zoom = map.getZoom();
+  if (zoom >= MIN_LINES) {
+    const buses = zoom >= MIN_BUS;
+    if (!linesArea || linesArea.buses !== buses || !inside(view(0), linesArea.box)) {
+      lineRequest?.abort();
+      lineRequest = new AbortController();
+      const box = view(0.3);
+      try {
+        network = await fetchNetwork(box, buses, lineRequest.signal);
+        linesArea = { box, buses };
+        if (!network.lines.some((l) => l.id === selected)) selected = null;
+      } catch (e) { fail(e); }
+    }
+  }
+  if (zoom >= MIN_STOPS && (!stopsArea || !inside(view(0), stopsArea))) {
+    stopRequest?.abort();
+    stopRequest = new AbortController();
+    const box = view(0.3);
+    try {
+      stops = await fetchStops(box, stopRequest.signal);
+      stopsArea = box;
+    } catch (e) { fail(e); }
+  }
+  paint();
+  showChip();
+}
+const later = () => { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 600); };
+
+export function initTransit() {
+  onStyle(() => { paint(); paintExits(); later(); });
+  map.on('moveend', () => { if (prefs.transitOnline) later(); });
+  onPrefs((key) => { if (key === 'transit' || key === 'transitOnline') later(); });
+}

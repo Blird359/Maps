@@ -4,7 +4,7 @@ import { DEFAULT_VALHALLA_URL } from '../config';
 import { install, isStandalone } from '../pwa';
 import { button, heading, iconButton, note, row, segmented, textField, title, toggle } from './kit';
 import { back, push } from './nav-stack';
-import { clearRecent } from './search';
+import { clearRecent } from '../recent';
 import { forgetPace } from '../eta';
 
 type Bool = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];

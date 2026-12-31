@@ -1,5 +1,5 @@
 import { h } from '../../dom';
-import { haptic } from '../haptics';
+import { haptic } from '../../haptics';
 import { iconButton } from './button';
 
 /** Tirer une fenêtre vers le bas la ferme. */

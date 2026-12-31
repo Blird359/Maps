@@ -1,4 +1,5 @@
-import { $, h, settings } from '../dom';
+import { $, h } from '../dom';
+import { recent, remember } from '../recent';
 import { map } from '../map';
 import { photon } from '../photon';
 import { CATEGORIES, GLYPHS, exactCategory, matchCategories, type Category } from '../categories';
@@ -8,20 +9,13 @@ import { distance } from '../geo';
 import { lastFix } from '../location';
 import { formatDistance } from '../routing';
 import type { Place } from '../place';
-import { svg } from './icons';
+import { svg } from '../icons';
 import { heading, iconButton, note, row, tileGrid } from './kit';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 import { back, push } from './nav-stack';
 
 export interface SearchHandlers { place: (p: Place) => void; category: (c: Category) => void }
 let handlers: SearchHandlers;
-
-export const recent = () => settings.get<Place[]>('recent', []);
-export const clearRecent = () => settings.set('recent', []);
-export function remember(p: Place) {
-  if (!prefs.history) return;
-  settings.set('recent', [p, ...recent().filter((r) => r.name !== p.name || r.lat !== p.lat)].slice(0, 12));
-}
 
 export const catBadge = (c: Category) => {
   const span = h('span', { className: 'cat-badge' });

@@ -4,7 +4,7 @@ import { is3d, set3d } from '../map';
 import { prefs, setPref, type Prefs } from '../prefs';
 import { chip, chips, dialog, note, segmented } from './kit';
 import { shadowsOn, toggleShadows } from './shadows';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 
 export type Preset = 'explorer' | 'satellite' | 'transports';
 export const PRESETS: Record<Preset, { label: string; set: Pick<Prefs, 'satellite' | 'transit' | 'hillshade'> }> = {

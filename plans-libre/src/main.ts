@@ -12,9 +12,10 @@ import { folders, initPlaces, openCluster } from './places';
 import { initPoiLayer } from './poi-layer';
 import { bestPoi, poiDetail } from './poi';
 import { CATEGORIES, categoryOf } from './categories';
-import { icon, iconSvg, type IconName } from './ui/icons';
+import { icon, iconSvg, type IconName } from './icons';
 import { chip, dialog, tileGrid } from './ui/kit';
-import { closeSheet, initSheet } from './ui/sheet';
+import { closeSheet, initSheet, sheetPadding } from './ui/sheet';
+import { setPaddingSource } from './padding';
 import { back, current, onHome, reset } from './ui/nav-stack';
 import { catBadge, initSearch, openSearch } from './ui/search';
 import { onDirections, showPlace } from './ui/place';
@@ -23,15 +24,17 @@ import { initDirections, showDirections } from './ui/directions';
 import { openFeature, showSaved } from './ui/saved';
 import { initOffline, showOffline } from './ui/offline';
 import { showSettings } from './ui/settings';
-import { haptic } from './ui/haptics';
+import { haptic } from './haptics';
 import { initHikeLayers } from './hike/layers';
 import { initTrailMap } from './ui/trail-map';
 import { initFollow } from './ui/follow';
 import { showHike } from './ui/hike';
-import { adminAt, adminSubject, initAdmin } from './admin';
+import { adminAt, adminSubject, adminTwin, initAdmin } from './admin';
+import { placeRef } from './wiki';
 import { initMonuments } from './monuments';
 import { showWiki } from './ui/wiki-card';
 import { initTransit, transitClick } from './ui/transit';
+import { initStationLayer } from './map-rules/station-layer';
 
 initAppearance();
 initPwa();
@@ -45,6 +48,7 @@ try {
   throw e;
 }
 initSheet();
+setPaddingSource(sheetPadding);
 initPoiLayer();
 initPlaces();
 initDirections();
@@ -58,6 +62,7 @@ initAdmin();
 initMonuments((m) => { if (free()) { haptic(); showWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) }); } });
 initTrips();
 initTransit((to) => showDirections(to));
+initStationLayer();
 
 onHome(() => { closeSheet(); $('search-label').textContent = 'Rechercher ici'; tab('explore'); });
 initSearch({ place: (p) => showPlace(p), category: showResults });
@@ -139,7 +144,15 @@ map.on('click', (e) => {
   const area = features.find((f) => f.layer.id === 'admin-names');
   const found = area && adminAt(area.properties.index as number);
   if (found) { haptic(); return showWiki(adminSubject(found)); }
+  const town = features.find((f) => f.sourceLayer === 'place');
+  const name = town && String(town.properties['name:fr'] ?? town.properties.name ?? '');
   const poi = bestPoi(features);
+  if (!poi && town && name && town.geometry.type === 'Point') {
+    haptic();
+    const twin = adminTwin(name);
+    const [lon, lat] = town.geometry.coordinates as [number, number];
+    return showWiki(twin ? adminSubject(twin) : { name, resolve: () => placeRef(String(town.properties.name), lon, lat), go: () => showDirections({ lon, lat, name }) });
+  }
   if (poi) {
     haptic();
     const [lon, lat] = poi.at ?? [e.lngLat.lng, e.lngLat.lat];

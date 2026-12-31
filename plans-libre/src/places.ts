@@ -1,7 +1,7 @@
 import { LngLatBounds, type GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import { map, onStyle, styleReady } from './map';
-import { sheetPadding } from './ui/sheet';
+import { mapPadding } from './padding';
 import { listFolders, type Folder } from './store';
 import type { PlaceFeature } from './importers';
 
@@ -86,5 +86,5 @@ export function fit(features: PlaceFeature[]) {
     else c.forEach(walk);
   };
   features.forEach((f) => 'coordinates' in f.geometry && walk(f.geometry.coordinates));
-  if (!b.isEmpty()) map.fitBounds(b, { padding: sheetPadding(), maxZoom: 16 });
+  if (!b.isEmpty()) map.fitBounds(b, { padding: mapPadding(), maxZoom: 16 });
 }

@@ -1,7 +1,10 @@
 /** Article Wikipédia en français d'un élément OpenStreetMap ou Wikidata : résumé et quelques photos. */
 import { parsePhotos, type Photo } from './photos';
+import { OVERPASS_URL } from './config';
 
 export interface WikiRef { wikidata?: string; wikipedia?: string }
+/** Ce qu'il faut pour ouvrir une fiche (région, département, ville, monument). */
+export interface WikiSubject extends WikiRef { name: string; facts?: [string, string][]; go?: () => void; resolve?: () => Promise<WikiRef> }
 export interface Article { title: string; extract: string; url: string; photos: Photo[] }
 
 const json = async <T>(url: string): Promise<T> => {
@@ -37,4 +40,13 @@ export async function fetchArticle(ref: WikiRef): Promise<Article | null> {
   return { title: summary.title, extract: summary.extract ?? '',
     url: summary.content_urls?.desktop?.page ?? `https://fr.wikipedia.org/wiki/${encodeURIComponent(title)}`,
     photos: await photos(title).catch(() => []) };
+}
+
+/** Étiquettes Wikipédia du lieu habité dont on a touché le nom : lues dans OpenStreetMap, jamais devinées. */
+export async function placeRef(name: string, lon: number, lat: number): Promise<WikiRef & { population?: string }> {
+  const query = `[out:json][timeout:15];node["place"]["name"=${JSON.stringify(name)}](around:20000,${lat},${lon});out tags 1;`;
+  const res = await fetch(OVERPASS_URL, { method: 'POST', body: new URLSearchParams({ data: query }) });
+  if (!res.ok) throw new Error(String(res.status));
+  const tags = ((await res.json()) as { elements?: { tags?: Record<string, string> }[] }).elements?.[0]?.tags ?? {};
+  return { wikidata: tags.wikidata, wikipedia: tags.wikipedia, population: tags.population };
 }

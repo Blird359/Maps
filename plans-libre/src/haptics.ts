@@ -1,5 +1,5 @@
 /** Retour tactile : Vibration API (Android) ; sur iPhone, bascule d'un interrupteur caché (iOS ≤ 26.4). */
-import { prefs } from '../prefs';
+import { prefs } from './prefs';
 
 let label: HTMLLabelElement | null = null;
 export function haptic(kind: 'tap' | 'snap' | 'success' | 'warn' = 'tap') {

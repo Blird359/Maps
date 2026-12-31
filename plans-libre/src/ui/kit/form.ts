@@ -1,5 +1,5 @@
 import { h } from '../../dom';
-import { haptic } from '../haptics';
+import { haptic } from '../../haptics';
 import { caption } from './text';
 
 /** Interrupteur seul, pour la fin d'une ligne. */

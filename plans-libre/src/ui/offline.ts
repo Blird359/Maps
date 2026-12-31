@@ -9,7 +9,7 @@ import { estimate, type BBox } from '../tiles';
 import { actions, button, header, iconButton, note, row, toggle } from './kit';
 import { openSheet, closeSheet, sheetPadding } from './sheet';
 import { back, current, push } from './nav-stack';
-import { haptic } from './haptics';
+import { haptic } from '../haptics';
 import { prefs } from '../prefs';
 import { fetchTrails } from '../hike/trails';
 import { dropTrails, keepTrails } from '../hike/store';
