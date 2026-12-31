@@ -230,3 +230,5 @@ body:not([data-screen='home']) .transit-chip { display: none; }
 .waits { display: flex; gap: var(--space-2); flex: none; padding-right: var(--space-3); font-weight: 700; font-size: var(--text-s); }
 .waits .live { color: var(--ok); }
 .waits .cancelled { text-decoration: line-through; color: var(--muted); }
+
+.shadow-bar > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }

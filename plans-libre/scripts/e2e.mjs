@@ -27,7 +27,7 @@ const HERE = '#16.3/28.4636/-16.2518';
 const shot = (page, n) => page.screenshot({ path: `shots/${n}.png` });
 
 await run('accueil, catégories, fiche, avis', {}, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 3000);
   await shot(page, '01-accueil');
   await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
@@ -52,7 +52,7 @@ await run('accueil, catégories, fiche, avis', {}, async ({ page, url }) => {
 });
 
 await run('recherche, enregistrer, liste', {}, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.click('#search-open');
   await settle(page, 700);
@@ -78,7 +78,7 @@ await run('recherche, enregistrer, liste', {}, async ({ page, url }) => {
 
 await run('position : cercle de précision et anti-sauts', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 45 });
-  await page.goto(url + '#17.5/28.4636/-16.2518');
+  await page.goto(url + 'old.html#17.5/28.4636/-16.2518');
   await settle(page, 2000);
   await page.click('#btn-locate');
   await settle(page, 2500);
@@ -97,7 +97,7 @@ await run('position : cercle de précision et anti-sauts', {}, async ({ page, co
 
 await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.click('#btn-directions');
   await page.fill('#search', 'plaza');
@@ -126,7 +126,7 @@ await run('itinéraire, guidage, voiture 3D', {}, async ({ page, context, url })
 
 await run('trajets : autres itinéraires, vue d’ensemble, limitation, retour à la carte', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   assert.equal(await page.evaluate(() => location.hash), '', 'la position n’est plus suivie dans l’adresse');
   await page.click('#btn-directions');
@@ -140,7 +140,7 @@ await run('trajets : autres itinéraires, vue d’ensemble, limitation, retour �
   await settle(page, 800);
   const after = await page.evaluate(() => window.__map.getCenter().toArray());
   assert.ok(Math.abs(after[0] - onRoute[0]) < 1e-4 && Math.abs(after[1] - onRoute[1]) < 1e-4, 'la carte ne revient pas en arrière');
-  await page.goto(url);
+  await page.goto(url + 'old.html');
   await settle(page, 2000);
   await page.click('#btn-directions');
   await page.fill('#search', 'plaza');
@@ -176,7 +176,7 @@ await run('trajets : autres itinéraires, vue d’ensemble, limitation, retour �
 });
 
 await run('départements et monuments : pastilles et fiches', {}, async ({ page, url }) => {
-  await page.goto(url + '#14/28.4650/-16.2510');
+  await page.goto(url + 'old.html#14/28.4650/-16.2510');
   await settle(page, 2500);
   await page.locator('.monument', { hasText: 'Auditorio' }).click({ timeout: 8000 });
   await page.getByText('Texte simulé de Wikipédia.').waitFor();
@@ -196,7 +196,7 @@ await run('départements et monuments : pastilles et fiches', {}, async ({ page,
 });
 
 await run('zone dessinée hors ligne', {}, async ({ page, url }) => {
-  await page.goto(url + '#14/28.4636/-16.2518');
+  await page.goto(url + 'old.html#14/28.4636/-16.2518');
   await settle(page, 2000);
   await page.locator('#tabbar').getByRole('button', { name: 'Hors ligne' }).click();
   await page.getByRole('button', { name: 'Sélectionner une zone' }).click();
@@ -223,7 +223,7 @@ await run('zone dessinée hors ligne', {}, async ({ page, url }) => {
 });
 
 await run('réglages et thème sombre', { colorScheme: 'dark' }, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 3000);
   await shot(page, '11-sombre');
   await page.click('#btn-settings');
@@ -238,7 +238,7 @@ await run('réglages et thème sombre', { colorScheme: 'dark' }, async ({ page, 
 });
 
 await run('petit iPhone et ordinateur', { device: 'iPhone SE' }, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await shot(page, '15-iphone-se');
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -249,7 +249,7 @@ await run('petit iPhone et ordinateur', { device: 'iPhone SE' }, async ({ page, 
 
 await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
-  await page.goto(url + '#15/28.4650/-16.2515');
+  await page.goto(url + 'old.html#15/28.4650/-16.2515');
   await settle(page, 2000);
   await page.locator('#categories').getByRole('button', { name: 'Randonnée' }).click();
   await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
@@ -289,7 +289,7 @@ await run('randonnée : sentiers, fiche, suivi, alerte', {}, async ({ page, cont
 });
 
 await run('filtres précis et réponse sur place', {}, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.locator('#categories').getByRole('button', { name: 'Restaurants' }).click();
   await page.locator('.result').first().waitFor();
@@ -310,7 +310,7 @@ await run('filtres précis et réponse sur place', {}, async ({ page, url }) => 
 
 await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.click('#btn-locate');
   await settle(page, 1500);
@@ -337,7 +337,7 @@ await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async (
   await shot(page, '28-arrets');
   await page.locator('.stops .row').first().click();
   await page.getByText(/Arrêt : /).waitFor();
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await page.reload();
   await settle(page, 2000);
   await chips.getByRole('button', { name: 'Autour de moi' }).dispatchEvent('click');
@@ -349,7 +349,7 @@ await run('au quotidien : voiture, arrivée, arrêt, autour de moi', {}, async (
 
 await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.click('#btn-locate');
   await settle(page, 1500);
@@ -395,7 +395,7 @@ await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page
   await page.getByText(/Trajet du/).first().waitFor();
   await shot(page, '32-carnet');
   await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await page.reload();
   await settle(page, 2500);
   await page.click('#btn-layers');
@@ -409,7 +409,7 @@ await run('le reste : listes, balade, carnet, profil, ombres', {}, async ({ page
 });
 
 await run('fonds de carte, globe et gestes', {}, async ({ page, context, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2500);
   const has = (id) => page.evaluate((id) => !!window.__map.getLayer(id), id);
   await page.click('#btn-layers');
@@ -454,7 +454,7 @@ await run('fonds de carte, globe et gestes', {}, async ({ page, context, url }) 
 
 await run('transports : lignes en couleur et horaires', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
-  await page.goto(url + '#15/28.4650/-16.2505');
+  await page.goto(url + 'old.html#15/28.4650/-16.2505');
   await settle(page, 2000);
   await page.locator('#btn-layers').click();
   await page.locator('.preset', { hasText: 'Transports' }).click();
@@ -487,7 +487,7 @@ await run('transports : lignes en couleur et horaires', {}, async ({ page, conte
 });
 
 await run('points enregistrés : regroupés de loin', {}, async ({ page, url }) => {
-  await page.goto(url + HERE);
+  await page.goto(url + 'old.html' + HERE);
   await settle(page, 2000);
   await page.locator('#tabbar button[data-tab="saved"]').dispatchEvent('click');
   const rows = Array.from({ length: 6 }, (_, i) => `Point ${i},${28.4636 + i * 0.0003},${-16.2518 + i * 0.0004}`);
@@ -507,7 +507,7 @@ await run('points enregistrés : regroupés de loin', {}, async ({ page, url }) 
 await run('options du trajet', {}, async ({ page, context, url }) => {
   await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 6 });
   await page.addInitScript(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d.text); }; });
-  await page.goto(url + '#16/28.4640/-16.2515');
+  await page.goto(url + 'old.html#16/28.4640/-16.2515');
   await settle(page, 2000);
   await page.locator('#btn-directions').click();
   await page.getByRole('searchbox').fill('Plaza');
@@ -529,7 +529,7 @@ await run('options du trajet', {}, async ({ page, context, url }) => {
 });
 
 await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
-  await page.goto(url);
+  await page.goto(url + 'old.html');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await settle(page);
@@ -547,9 +547,9 @@ await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, a
   assert.equal(served, 'zone');
   await context.setOffline(false);
   await page.evaluate(() => (window.__sameDocument = true));
-  const original = readFileSync('index.html', 'utf8');
+  const original = readFileSync('old.html', 'utf8');
   try {
-    writeFileSync('index.html', original.replace('<title>Plans libre</title>', '<title>Plans libre v2</title>'));
+    writeFileSync('old.html', original.replace('<title>Plans libre</title>', '<title>Plans libre v2</title>'));
     execSync('npx vite build', { stdio: 'ignore' });
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await page.locator('#update').waitFor({ timeout: 15000 });
@@ -557,13 +557,13 @@ await run('PWA : hors connexion et mise à jour', { serviceWorkers: 'allow' }, a
     await Promise.all([page.waitForEvent('load'), page.click('#update-now')]);
     assert.equal(await page.title(), 'Plans libre v2');
   } finally {
-    writeFileSync('index.html', original);
+    writeFileSync('old.html', original);
     execSync('npx vite build', { stdio: 'ignore' });
   }
 });
 
-// ---------- Nouvelle interface (next.html) ----------
-const next = (url, hash = HERE) => `${url}next.html${hash}`;
+// ---------- Nouvelle interface (index.html) ----------
+const next = (url, hash = HERE) => `${url}${hash}`;
 
 await run('nouvelle : catégorie, fiche, avis, retour', {}, async ({ page, url }) => {
   await page.goto(next(url));
@@ -632,13 +632,20 @@ await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'da
   await shot(page, 'n07-resultats-sombre');
 });
 
-await run('nouvelle : servie malgré le service worker', { serviceWorkers: 'allow' }, async ({ page, url }) => {
-  await page.goto(url + HERE);
+await run('nouvelle : service worker, hors connexion, ancienne adresse', { serviceWorkers: 'allow' }, async ({ page, context, url }) => {
+  await page.goto(next(url));
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await settle(page);
+  await page.goto(url + 'next.html' + HERE);
+  await page.locator('.searchbox').waitFor();
+  assert.ok(!page.url().includes('next.html'), 'ancienne adresse de l’aperçu redirigée');
+  await page.goto(url + 'old.html' + HERE);
+  await page.locator('#search-open').waitFor();
+  await context.setOffline(true);
   await page.goto(next(url));
   await page.locator('.searchbox').waitFor();
+  await context.setOffline(false);
 });
 
 const menu = async (page, label) => {
@@ -782,4 +789,31 @@ await run('nouvelle : transports, lignes, horaires, sorties', {}, async ({ page,
   await page.mouse.click(exit.x, exit.y);
   await page.locator('.dialog').getByText('Sortie 1').waitFor();
   await page.locator('.dialog').getByRole('button', { name: 'Itinéraire' }).waitFor();
+});
+
+await run('nouvelle : boucles, ombres et lien partagé', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(next(url, '#16/28.4640/-16.2515'));
+  await settle(page, 2000);
+  const centre = await page.evaluate(() => window.__map.getCenter().toArray());
+  assert.ok(Math.abs(centre[0] + 16.2515) < 0.001 && Math.abs(centre[1] - 28.464) < 0.001, 'le lien ouvre le bon endroit');
+  await menu(page, 'Randonnée');
+  await page.getByRole('button', { name: 'Boucles' }).click();
+  await page.getByRole('button', { name: 'Proposer des boucles' }).click();
+  await page.getByRole('button', { name: 'Proposer d’autres boucles' }).waitFor({ timeout: 60_000 });
+  await settle(page);
+  await shot(page, 'n21-boucles');
+  await page.locator('.sheet .row:has(.badge)').first().click();
+  await page.getByRole('heading', { name: /Boucle 1/ }).waitFor();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Proposer d’autres boucles' }).waitFor();
+  await page.goto(next(url, '#16/28.4640/-16.2515'));
+  await page.reload();
+  await settle(page, 2500);
+  await page.getByRole('button', { name: 'Type de carte' }).click();
+  await page.locator('.dialog').getByRole('button', { name: 'Soleil et ombres' }).click();
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.shadow-bar input').fill('600');
+  await page.waitForFunction(async () => (await window.__map.getSource('shadows')?.getData())?.features.length > 0);
+  await shot(page, 'n22-ombres');
 });

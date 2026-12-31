@@ -69,6 +69,7 @@ function content() {
         refresh.update((v) => v + 1);
       })),
     isStandalone() ? null : button('Installer sur l’écran d’accueil', () => void install(), { icon: 'download', wide: true }),
+    el('p', { class: 'note' }, el('a', { href: './old.html' }, 'Revenir à l’ancienne interface')),
     note('Plans libre · AGPL-3.0 · aucun compte, aucun pistage. Cartes © OpenStreetMap, OpenFreeMap, IGN.'),
   ];
 }

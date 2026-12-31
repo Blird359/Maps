@@ -56,8 +56,7 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
         const c = CATEGORIES.find((x) => x.id === id)!;
         return chip(c.label, () => app.openCategory(c), { lead: badge(c) });
       }),
-      chip('Plus', () => app.openSearch(), { lead: icon('more') })),
-    el('p', { class: 'preview' }, 'Nouvelle interface en aperçu · ', el('a', { href: './' }, 'version actuelle')));
+      chip('Plus', () => app.openSearch(), { lead: icon('more') })));
 
   const compass = el('button', { type: 'button', class: 'fab small', 'aria-label': 'Remettre le nord en haut', onclick: () => controls.north(),
     hidden: () => Math.abs(controls.bearing()) < 0.5 && !controls.tilted() },

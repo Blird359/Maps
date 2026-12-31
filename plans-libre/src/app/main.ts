@@ -1,4 +1,4 @@
-/** Nouvelle interface (`next.html`) : la logique métier et la carte de l'application, un habillage neuf. */
+/** Interface principale (`index.html`) ; l'ancienne reste disponible dans `old.html`. */
 import './style.css';
 import { initAdmin } from '../admin';
 import { initHikeLayers } from '../hike/layers';

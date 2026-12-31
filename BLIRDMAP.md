@@ -82,7 +82,7 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [x] C9 Fonctions : itinéraire et guidage
 - [x] C10 Fonctions : enregistrés, voiture, réglages, calques
 - [x] C11 Fonctions : hors ligne, randonnée, transports, position
-- [ ] C12 Bascule `index.html`, suppression de l'ancienne interface, README + CI
+- [x] C12 Bascule `index.html`, suppression de l'ancienne interface, README + CI
 
 ## Check-list 3 — DÉBOGAGE
 - [ ] B1 Erreurs console et promesses non gérées (tous les parcours)
@@ -103,4 +103,5 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - 2026-12-31 — Parcours e2e ajoutés (itinéraire/guidage, hors ligne, rando/suivi, menu/réglages/calques/enregistrés/voiture). Corrigés d'après les captures : « Terminer » hors écran, grand écran recouvert par le panneau, mots coupés dans le menu, marges des fenêtres. Reste : porter les transports (`ui/transit.ts`) dans `next.html` (C11, fin de T9), « soleil et ombres » et boucles non testés, T10, T11, B1–B6, puis C12.
 - 2026-12-31 — Transports portés dans `next.html` (`app/transit.ts`). 148 tests + 27 parcours e2e OK (fournisseurs simulés). Prochaine étape : B6 (relecture indépendante + inventaire de ce que l'ancienne interface fait et pas la nouvelle), B1–B5, T10, T11, puis C12 (bascule) seulement quand l'inventaire est vide.
 - 2026-12-31 — Inventaire ancien/nouveau (fait à la main, rapide) : couches de rando jamais initialisées, pas d'« Itinéraire » sur les fiches ville/monument, toucher la carte nue ne masquait plus les boutons. Les trois sont corrigés. B6 reste ouvert : la relecture indépendante a été coupée par une limite d'usage avant de rendre quoi que ce soit. À vérifier aussi avant C12 : liens partagés (`#zoom/lat/lon`), bannières PWA, clavier, boucles, soleil et ombres.
+- 2026-12-31 — **Bascule faite, à la demande du propriétaire** : `index.html` = nouvelle interface, `old.html` = ancienne (lien dans Réglages), `next.html` redirige. 28 parcours e2e et 148 tests OK (fournisseurs simulés). Restent ouverts : B1–B6 (débogage et relecture indépendante), T10–T12 (accessibilité, clavier, essai sur vrai iPhone), puis suppression de `src/ui/`, `src/main.ts`, `old.html` quand le propriétaire confirme que tout va bien.
 
