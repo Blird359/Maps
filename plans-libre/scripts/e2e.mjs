@@ -664,6 +664,10 @@ await run('nouvelle : itinéraire et guidage', {}, async ({ page, context, url }
   await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
   await settle(page);
   await shot(page, 'n08-itineraire');
+  // Départ, arrivée et modes de transport doivent être à l'écran ; la position doit se voir.
+  for (const name of [/^Départ :/, /^Arrivée :/, 'À pied', 'Vélo']) assert.ok(await page.getByRole('button', { name }).isVisible(), `bouton ${name} absent`);
+  const dot = await page.locator('.me-dot').boundingBox();
+  assert.ok(dot && dot.width >= 14, 'point de position invisible');
   await page.getByRole('button', { name: 'Démarrer' }).click();
   await context.setGeolocation({ latitude: 28.46265, longitude: -16.2530, accuracy: 6 });
   await settle(page, 3500);

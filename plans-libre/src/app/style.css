@@ -232,3 +232,49 @@ body:not([data-screen='home']) .transit-chip { display: none; }
 .waits .cancelled { text-decoration: line-through; color: var(--muted); }
 
 .shadow-bar > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+/* Ma position : sans ces règles, le point est un élément vide, donc invisible. */
+.me { width: 22px; height: 22px; }
+.me-dot { position: absolute; inset: 0; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 1px 6px #0008; }
+.me-cone { display: none; position: absolute; left: -13px; top: -30px; width: 48px; height: 44px; background: linear-gradient(#1a73e800, #1a73e8a0); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.me.has-heading .me-cone { display: block; }
+.me.arrow .me-dot { border: 0; border-radius: 0; inset: -10px; clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%); box-shadow: none; }
+.me.arrow .me-cone { display: none; }
+.me.stale .me-dot { background: #9aa4b2; }
+.me.hidden-by-car { visibility: hidden; }
+
+/* Itinéraire : départ, arrivée et mode de transport en haut. */
+.trip-ends { margin: 0 var(--space-3); padding: var(--space-2) var(--space-2) 0; max-width: 480px; border-radius: var(--radius-l); background: var(--bg); box-shadow: var(--shadow); }
+.ends { display: flex; align-items: center; gap: var(--space-1); }
+.fields { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.end { min-height: var(--touch); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--field); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-ends .modes { display: flex; justify-content: center; gap: var(--space-2); padding: var(--space-2) 0; }
+.modes button { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-s); font-weight: 600; }
+:root:has(.sheet[data-snap='full']:not([hidden])) .top-hud { visibility: hidden; }
+
+.row-end { display: flex; align-items: center; flex: none; margin-right: var(--space-2); }
+
+/* Les boutons d'action passent à la ligne au lieu d'être coupés au bord. */
+.actions.scroll-x, .dialog .scroll-x { flex-wrap: wrap; overflow: visible; }
+
+/* Barre de guidage : l'heure et la distance ont leur propre ligne. */
+.guide-bar { flex-wrap: wrap; }
+.guide-bar .eta { order: -1; flex: 1 0 100%; min-height: 0; text-align: center; white-space: nowrap; }
+.guide-bar .eta b, .guide-bar .eta small { display: inline; margin-inline: 3px; }
+.guide-bar > :last-child { margin-left: auto; }
+
+/* Interrupteurs à la place des cases à cocher brutes. */
+input[type='checkbox'] { appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background-color .2s; }
+.toggle input[type='checkbox'], .row-wrap input[type='checkbox'] { width: 46px; height: 28px; }
+input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: transform .2s; }
+input[type='checkbox']:checked { background: var(--accent); }
+input[type='checkbox']:checked::after { transform: translateX(18px); }
+
+/* Sources de la carte : discrètes, aux couleurs du thème, au-dessus de la barre d'accueil. */
+#map .maplibregl-ctrl-bottom-left { bottom: calc(max(var(--safe-b), var(--sheet-visible)) + 2px); }
+#map .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--bg); color: var(--muted); }
+#map .maplibregl-ctrl-attrib-inner a { color: var(--muted); }
+:root[data-theme='dark'] #map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.fabs { gap: var(--space-2); }
+/* Sur l'itinéraire, le bandeau du haut prend la place : seuls la boussole et « Ma position » restent. */
+body[data-screen='directions'] .fabs > .fab.small:not(:first-child) { display: none; }

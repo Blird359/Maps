@@ -45,7 +45,7 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
     const wide = window.matchMedia?.('(min-width: 760px)').matches;
     return wide
       ? { top: 90, bottom: 60, left: sheet.element.hidden ? 60 : 450, right: 80 }
-      : { top: 90, bottom: Math.min(sheet.visible(), window.innerHeight * 0.5) + 30, left: 45, right: 60 };
+      : { top: Math.max(90, hud.top.offsetHeight + 40), bottom: Math.min(sheet.visible(), window.innerHeight * 0.5) + 30, left: 45, right: 60 };
   });
 
   const idle = () => router.name() === 'home';
@@ -90,7 +90,7 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
       page.hidden = view?.kind !== 'page';
       page.replaceChildren(...(view?.kind === 'page' ? [view.body] : []));
       for (const slot of ['top', 'bottom', 'overlay'] as const) {
-        const node = view?.kind === 'hud' ? view[slot] : undefined;
+        const node = view?.kind === 'hud' ? view[slot] : slot === 'top' && view?.kind === 'sheet' ? view.top : undefined;
         hud[slot].replaceChildren(...(node ? [node] : []));
       }
       if (view?.kind === 'sheet') sheet.open({ ...view, onDismiss: () => router.back() });

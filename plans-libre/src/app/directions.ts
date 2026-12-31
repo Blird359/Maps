@@ -199,7 +199,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
           icon(MODE_ICONS[id]), el('span', null, () => (mode() === id && route() ? formatDuration(route()!.seconds) : name)));
         }))),
       title: () => (route() ? el('span', null, el('span', { class: 'ok' }, formatDuration(route()!.seconds)), el('small', null, ` (${formatDistance(route()!.meters, prefs.units)})`)) : 'Itinéraire'),
-      snap: 'peek', peek: 190,
+      snap: 'peek', peek: 240,
       body: () => {
         const r = route();
         if (!r) return status(message());
