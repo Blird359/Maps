@@ -622,6 +622,7 @@ await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'da
   await settle(page, 2500);
   await page.locator('.monument', { hasText: 'Auditorio' }).click({ timeout: 8000 });
   await page.getByText('Texte simulé de Wikipédia.').waitFor();
+  assert.ok(await page.locator('.sheet').getByRole('button', { name: 'Itinéraire' }).isVisible());
   await settle(page);
   await shot(page, 'n06-monument-sombre');
   await page.getByRole('button', { name: 'Fermer' }).click();
@@ -699,6 +700,8 @@ await run('nouvelle : randonnée et suivi', {}, async ({ page, context, url }) =
   await page.goto(next(url, '#15/28.4650/-16.2515'));
   await settle(page, 2000);
   await menu(page, 'Randonnée');
+  await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
+  await page.waitForFunction(() => !!window.__map.getLayer('slopes'));
   await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
   await page.locator('.sheet .row', { hasText: 'Sendero de Anaga' }).click();
   await page.locator('.profile').waitFor({ timeout: 15_000 });

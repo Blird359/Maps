@@ -4,6 +4,7 @@ import { categoryOf } from '../categories';
 import { haptic } from '../haptics';
 import { map } from '../map';
 import { transitClick } from './transit';
+import { showDirections } from './directions';
 import { folders, openCluster } from '../places';
 import { bestPoi, poiDetail } from '../poi';
 import { placeRef, type WikiSubject } from '../wiki';
@@ -42,8 +43,10 @@ export function initMapTouch(app: App, openWiki: (subject: WikiSubject) => void)
       haptic();
       const twin = adminTwin(name);
       const [lon, lat] = town.geometry.coordinates as [number, number];
-      openWiki(twin ? adminSubject(twin) : { name, resolve: () => placeRef(String(town.properties.name), lon, lat) });
+      return openWiki(twin ? adminSubject(twin) : { name, resolve: () => placeRef(String(town.properties.name), lon, lat), go: () => showDirections({ lon, lat, name }) });
     }
+    // Carte nue : masquer ou rendre les boutons.
+    if (app.router.name() === 'home') app.toggleImmersive();
   });
 
   const drop = (lng: number, lat: number) => {

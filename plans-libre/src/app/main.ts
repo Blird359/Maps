@@ -1,6 +1,7 @@
 /** Nouvelle interface (`next.html`) : la logique métier et la carte de l'application, un habillage neuf. */
 import './style.css';
 import { initAdmin } from '../admin';
+import { initHikeLayers } from '../hike/layers';
 import { toast } from '../dom';
 import { signal } from '../fw/signal';
 import { cycleFollow, followMode, initLocation, onModeChange } from '../location';
@@ -13,7 +14,7 @@ import { initAppearance } from '../prefs';
 import { initPwa } from '../pwa';
 import { initMapTouch } from './map-touch';
 import { drawCar } from './car';
-import { initDirections } from './directions';
+import { initDirections, showDirections } from './directions';
 import { initGuidance } from './guidance';
 import { setApp } from './nav';
 import { initOffline } from './offline';
@@ -58,8 +59,12 @@ initPoiLayer();
 initPlaces();
 initLocation();
 initAdmin();
-initMonuments((m) => openWiki({ name: m.name, wikidata: m.id }));
+initMonuments((m) => {
+  if (['home', 'place', 'results', 'saved', 'hike', 'wiki'].includes(app.router.name()))
+    openWiki({ name: m.name, wikidata: m.id, go: () => showDirections({ lon: m.lon, lat: m.lat, name: m.name }) });
+});
 initStationLayer();
+initHikeLayers();
 initTransit();
 initDirections();
 initGuidance();

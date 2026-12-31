@@ -3,7 +3,7 @@ import { el, type Child } from '../fw/dom';
 import { signal } from '../fw/signal';
 import { fetchArticle, type Article, type WikiSubject } from '../wiki';
 import type { App } from './context';
-import { header, link, note } from './ui';
+import { button, header, link, note } from './ui';
 
 export function wikiScreen(app: App, subject: WikiSubject) {
   const article = signal<Article | null>(null);
@@ -29,6 +29,7 @@ export function wikiScreen(app: App, subject: WikiSubject) {
     header: header(subject.name, () => app.router.back()),
     body: el('div', null,
       subject.facts ? el('dl', { class: 'facts' }, subject.facts.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v)))) : null,
+      subject.go ? el('div', { class: 'actions' }, button('Itinéraire', subject.go, { icon: 'directions', primary: true })) : null,
       el('div', null, text)),
   });
 }

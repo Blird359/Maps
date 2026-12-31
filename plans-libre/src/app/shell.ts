@@ -38,6 +38,7 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
     openSearch: (options) => router.push({ name: 'search', view: searchScreen(app, options) }),
     openPlace: (place) => router.push({ name: 'place', view: placeScreen(app, place) }),
     openCategory: (category) => router.push({ name: 'results', view: resultsScreen(app, category) }),
+    toggleImmersive: () => immersive.update((v) => !v),
   };
 
   setPaddingSource(() => {
@@ -99,5 +100,5 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
     });
   });
 
-  return Object.assign(app, { toggleImmersive: () => immersive.update((v) => !v) });
+  return app;
 }

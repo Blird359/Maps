@@ -14,4 +14,6 @@ export interface App {
   openSearch(options?: { title?: string; pick?: (p: Place | 'me') => void }): void;
   openPlace(place: Place): void;
   openCategory(category: Category): void;
+  /** Masque ou rend les boutons autour de la carte. */
+  toggleImmersive(): void;
 }
