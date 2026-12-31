@@ -5,7 +5,7 @@ import type { Category } from '../categories';
 import type { Place } from '../place';
 
 export type View =
-  | { kind: 'sheet'; header: Node; body: Node; snap?: Snap; peek?: number }
+  | { kind: 'sheet'; header: Node; body: Node; top?: Node; snap?: Snap; peek?: number }
   | { kind: 'page'; body: Node; focus?: HTMLElement }
   | { kind: 'hud'; top?: Node; bottom?: Node; overlay?: Node };
 

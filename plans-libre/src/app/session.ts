@@ -238,7 +238,7 @@ export function followTrail(name: string, lines: LngLat[][]) {
 
   onPosition = update;
   // La carte déplacée à la main : un bouton pour revenir sur soi.
-  const recenter = el('button', { type: 'button', class: 'btn primary', hidden: true, onclick: () => follow('follow') }, 'Recentrer');
+  const recenter = el('button', { type: 'button', class: 'button primary', hidden: true, onclick: () => follow('follow') }, 'Recentrer');
   onMode = () => { recenter.hidden = followMode() !== 'off'; };
   drawTrail(lines);
   render();

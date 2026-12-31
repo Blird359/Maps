@@ -45,6 +45,13 @@ export function createMap(container: string) {
     compact: true,
     customAttribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> · données <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://mapterhorn.com/attribution">Mapterhorn</a>',
   }), 'bottom-left');
+  // Les sources restent lisibles quelques secondes, puis se replient sous le « i » pour ne pas cacher la carte.
+  const host = map.getContainer();
+  window.setTimeout(() => {
+    const attribution = host.querySelector('.maplibregl-ctrl-attrib');
+    attribution?.classList.remove('maplibregl-compact-show');
+    attribution?.removeAttribute('open');
+  }, 6000);
   applyControls();
   map.on('style.load', () => {
     ready = true;
