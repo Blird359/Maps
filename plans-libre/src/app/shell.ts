@@ -11,6 +11,9 @@ import type { App, View } from './context';
 import { searchScreen } from './search';
 import { resultsScreen } from './results';
 import { placeScreen } from './place';
+import { showDirections } from './directions';
+import { showLayers } from './layers';
+import { showMenu } from './menu';
 import { badge, chip, iconButton } from './ui';
 
 export interface MapControls {
@@ -27,11 +30,12 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
   const router = createRouter<View>();
   const sheet = createSheet();
   const page = el('div', { class: 'page', hidden: true });
+  const hud = { top: el('div', { class: 'hud top-hud' }), bottom: el('div', { class: 'hud bottom-hud' }), overlay: el('div', { class: 'hud overlay-hud' }) };
   const immersive = signal(false);
   const app: App = {
     router,
     // Une ouverture repart à vide ; revenir d'une fiche garde la saisie.
-    openSearch: () => router.push({ name: 'search', view: searchScreen(app) }),
+    openSearch: (options) => router.push({ name: 'search', view: searchScreen(app, options) }),
     openPlace: (place) => router.push({ name: 'place', view: placeScreen(app, place) }),
     openCategory: (category) => router.push({ name: 'results', view: resultsScreen(app, category) }),
   };
@@ -52,8 +56,7 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
         return chip(c.label, () => app.openCategory(c), { lead: badge(c) });
       }),
       chip('Plus', () => app.openSearch(), { lead: icon('more') })),
-    el('p', { class: 'preview' }, 'Nouvelle interface en construction. Itinéraires, hors ligne et réglages : ',
-      el('a', { href: './' }, 'version actuelle'), '.'));
+    el('p', { class: 'preview' }, 'Nouvelle interface en aperçu · ', el('a', { href: './' }, 'version actuelle')));
 
   const compass = el('button', { type: 'button', class: 'fab small', 'aria-label': 'Remettre le nord en haut', onclick: () => controls.north(),
     hidden: () => Math.abs(controls.bearing()) < 0.5 && !controls.tilted() },
@@ -65,13 +68,17 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
     locate.replaceChildren(icon(mode === 'compass' ? 'compassMode' : 'locate'));
     locate.setAttribute('aria-label', mode === 'off' ? 'Ma position' : mode === 'follow' ? 'Suivre avec le cap' : 'Ne plus suivre le cap');
   });
-  const fabs = el('div', { class: 'fabs', hidden: () => router.name() === 'search' || immersive() },
+  const hidden = ['search', 'guidance', 'session', 'draw'];
+  const fabs = el('div', { class: 'fabs', hidden: () => hidden.includes(router.name()) || immersive() },
     compass,
+    iconButton('menu', 'Menu', () => { haptic(); showMenu(); }, 'fab small'),
+    iconButton('layers', 'Type de carte', () => { haptic(); showLayers(); }, 'fab small'),
+    iconButton('directions', 'Itinéraire', () => { haptic(); app.openSearch({ title: 'Où allez-vous ?', pick: (p) => { if (p === 'me') router.back(); else showDirections(p); } }); }, 'fab small'),
     el('button', { type: 'button', class: 'fab small', 'aria-label': 'Vue 3D', 'aria-pressed': () => String(controls.is3d()), onclick: () => { haptic(); controls.toggle3d(); } },
       () => (controls.is3d() ? '2D' : '3D')),
     locate);
 
-  mount(root, top, fabs, sheet.element, page);
+  mount(root, top, fabs, hud.overlay, hud.top, sheet.element, hud.bottom, page);
 
   effect(() => {
     const now = router.current();
@@ -82,6 +89,10 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
       const view = now?.view;
       page.hidden = view?.kind !== 'page';
       page.replaceChildren(...(view?.kind === 'page' ? [view.body] : []));
+      for (const slot of ['top', 'bottom', 'overlay'] as const) {
+        const node = view?.kind === 'hud' ? view[slot] : undefined;
+        hud[slot].replaceChildren(...(node ? [node] : []));
+      }
       if (view?.kind === 'sheet') sheet.open({ ...view, onDismiss: () => router.back() });
       else sheet.close();
       if (view?.kind === 'page') view.focus?.focus();

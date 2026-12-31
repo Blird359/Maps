@@ -8,11 +8,12 @@ import { folders, openCluster } from '../places';
 import { bestPoi, poiDetail } from '../poi';
 import { placeRef, type WikiSubject } from '../wiki';
 import type { App } from './context';
+import { openFeature } from './saved';
 
 export function initMapTouch(app: App, openWiki: (subject: WikiSubject) => void) {
   let pressed = 0, timer: number | undefined, start = { x: 0, y: 0 };
-  // La recherche est une page qui couvre la carte : on n'y touche pas.
-  const free = () => app.router.name() !== 'search' && Date.now() - pressed > 800;
+  // Pendant un itinéraire, un guidage ou un dessin, toucher la carte sert à autre chose.
+  const free = () => ['home', 'place', 'results', 'saved', 'hike', 'wiki'].includes(app.router.name()) && Date.now() - pressed > 800;
 
   map.on('click', (e) => {
     if (!free()) return;
@@ -21,10 +22,9 @@ export function initMapTouch(app: App, openWiki: (subject: WikiSubject) => void)
     const hit = features.find((f) => f.source === 'places' || f.source === 'places-pins');
     if (hit?.properties.cluster) return void openCluster(hit.properties.cluster_id as number, (hit.geometry as unknown as { coordinates: [number, number] }).coordinates);
     const saved = hit && folders.find((f) => f.id === hit.properties.folder)?.features[hit.properties.index as number];
-    if (saved && saved.geometry.type === 'Point') {
-      const [lon, lat] = saved.geometry.coordinates as [number, number];
+    if (saved) {
       haptic();
-      return app.openPlace({ lon, lat, name: saved.properties.name, detail: saved.properties.description, spot: 'saved' });
+      return openFeature(hit!.properties.folder as string, hit!.properties.index as number);
     }
     const stop = features.find((f) => f.layer.id === STATION_LAYER);
     const station = stop && stationAt(stop.properties.index as number);

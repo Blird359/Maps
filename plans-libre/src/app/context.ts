@@ -6,11 +6,12 @@ import type { Place } from '../place';
 
 export type View =
   | { kind: 'sheet'; header: Node; body: Node; snap?: Snap; peek?: number }
-  | { kind: 'page'; body: Node; focus?: HTMLElement };
+  | { kind: 'page'; body: Node; focus?: HTMLElement }
+  | { kind: 'hud'; top?: Node; bottom?: Node; overlay?: Node };
 
 export interface App {
   router: Router<View>;
-  openSearch(): void;
+  openSearch(options?: { title?: string; pick?: (p: Place | 'me') => void }): void;
   openPlace(place: Place): void;
   openCategory(category: Category): void;
 }

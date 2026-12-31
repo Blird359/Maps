@@ -12,6 +12,16 @@ import { initPoiLayer } from '../poi-layer';
 import { initAppearance } from '../prefs';
 import { initPwa } from '../pwa';
 import { initMapTouch } from './map-touch';
+import { drawCar } from './car';
+import { initDirections } from './directions';
+import { initGuidance } from './guidance';
+import { setApp } from './nav';
+import { initOffline } from './offline';
+import { initRouteMap } from './route-map';
+import { initSession } from './session';
+import { initShadows } from './shadows';
+import { initTrailMap } from './trail-map';
+import { initTrips } from './trips';
 import { createShell } from './shell';
 import { wikiScreen } from './wiki';
 
@@ -40,6 +50,7 @@ const app = createShell(document.getElementById('app')!, {
   north: () => map.easeTo({ bearing: 0, pitch: is3d ? 55 : 0, duration: 350 }),
   mode, is3d: view3d, bearing, tilted,
 });
+setApp(app);
 const openWiki = (subject: Parameters<typeof wikiScreen>[1]) => app.router.push({ name: 'wiki', view: wikiScreen(app, subject) });
 
 initPoiLayer();
@@ -48,6 +59,15 @@ initLocation();
 initAdmin();
 initMonuments((m) => openWiki({ name: m.name, wikidata: m.id }));
 initStationLayer();
+initDirections();
+initGuidance();
+initSession();
+initOffline();
+initTrips();
+initTrailMap();
+initRouteMap();
+initShadows();
+drawCar();
 initMapTouch(app, openWiki);
 
 (window as unknown as { __map: unknown }).__map = map;

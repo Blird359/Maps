@@ -21,6 +21,7 @@ import { formatDistance } from '../routing';
 import { LIST_NAMES, saveTo } from '../save';
 import type { Place } from '../place';
 import type { App } from './context';
+import { showDirections } from './directions';
 import { button, dialog, header, iconButton, link, note, row } from './ui';
 
 const CHECKABLE = ['restaurant', 'cafe', 'bar', 'fastfood', 'hotel', 'courses', 'boulangerie', 'pharmacie', 'visiter', 'parc', 'toilettes', 'boutiques', 'vetements', 'chaussures', 'coiffeur', 'banque', 'hopital'];
@@ -95,7 +96,9 @@ export function placeScreen(app: App, place: Place) {
   const actions = (): Child => {
     const phone = safePhone(info()?.phone), site = safeWebsite(info()?.website);
     return [
-      button('Enregistrer', () => void chooseList(place), { icon: 'bookmark', primary: true }),
+      button('Itinéraire', () => showDirections(place), { icon: 'navigation', primary: true }),
+      button('Enregistrer', () => void chooseList(place), { icon: 'bookmark' }),
+      place.remove ? button('Supprimer', place.remove, { icon: 'trash', kind: 'danger' }) : null,
       phone ? link('Appeler', `tel:${phone.replace(/[^\d+]/g, '')}`, { icon: 'phone' }) : null,
       site ? link('Site', site, { icon: 'globe' }) : null,
       button('Partager', () => void share(place), { icon: 'share' }),

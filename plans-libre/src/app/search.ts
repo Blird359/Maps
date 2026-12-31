@@ -16,12 +16,16 @@ import type { Place } from '../place';
 import type { App } from './context';
 import { badge, iconButton, note, row } from './ui';
 
-export function searchScreen(app: App) {
+export function searchScreen(app: App, options: { title?: string; pick?: (p: Place | 'me') => void } = {}) {
   const query = signal('');
   const found = signal<Place[]>([]);
   const status = signal('');
 
-  const choose = (p: Place) => { remember(p); app.openPlace(p); };
+  const choose = (p: Place) => {
+    remember(p);
+    if (!options.pick) return app.openPlace(p);
+    options.pick(p);
+  };
   const far = (p: Place) => (lastFix ? `${formatDistance(distance([lastFix.lon, lastFix.lat], [p.lon, p.lat]), prefs.units)} · ` : '');
   const placeRow = (p: Place, name: IconName, title = p.name) => row(icon(name), title, far(p) + (p.detail ?? ''), () => choose(p));
   const category = (c: Category) => row(badge(c), c.label, 'Chercher à proximité', () => app.openCategory(c));
@@ -39,7 +43,7 @@ export function searchScreen(app: App) {
     });
     const history = prefs.history ? recent() : [];
     return [
-      el('div', { class: 'grid' }, CATEGORIES.map((c) =>
+      options.pick ? row(icon('locate'), 'Ma position', null, () => options.pick!('me')) : el('div', { class: 'grid' }, CATEGORIES.map((c) =>
         el('button', { type: 'button', class: 'tile', onclick: () => app.openCategory(c) }, badge(c), el('span', null, c.label)))),
       shortcuts,
       history.length ? [el('h3', null, 'Récents'), history.map((p) => placeRow(p, 'history'))] : null,
@@ -52,7 +56,7 @@ export function searchScreen(app: App) {
     const matches = matchCategories(q);
     const mine = saved().filter((s) => s.place.name.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
     return [
-      matches.map(category),
+      options.pick ? null : matches.map(category),
       mine.map((s) => placeRow(s.place, 'bookmark')),
       found().map((p) => placeRow(p, 'pin')),
       status() ? note(status()) : null,
@@ -83,7 +87,7 @@ export function searchScreen(app: App) {
     };
     const later = debounce(() => void run(), 300);
     const input = el('input', {
-      type: 'search', class: 'search-input', value: query.peek(), placeholder: 'Rechercher un lieu', 'aria-label': 'Rechercher', autocomplete: 'off', enterKeyHint: 'search',
+      type: 'search', class: 'search-input', value: query.peek(), placeholder: options.title ?? 'Rechercher un lieu', 'aria-label': 'Rechercher', autocomplete: 'off', enterKeyHint: 'search',
       oninput: () => {
         query.set(input.value);
         // Les anciens résultats ne correspondent plus à la saisie.
@@ -98,7 +102,7 @@ export function searchScreen(app: App) {
       onsubmit: async (e: Event) => {
         e.preventDefault();
         const exact = exactCategory(input.value);
-        if (exact) return app.openCategory(exact);
+        if (exact && !options.pick) return app.openCategory(exact);
         await run();
         const first = found.peek()[0];
         if (first && !screen.aborted) choose(first);
