@@ -208,3 +208,17 @@ p { margin: var(--space-1) 0; }
 .car-photo { display: block; max-width: calc(100% - 32px); margin: var(--space-2) var(--space-4); border-radius: var(--radius-m); }
 .profile { display: block; width: calc(100% - 32px); margin: 0 var(--space-4); }
 .rec { position: fixed; z-index: 7; left: 12px; bottom: calc(var(--safe-b) + 90px); min-height: var(--touch); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: #c62828; color: #fff; font-weight: 700; }
+
+/* Le panneau de suivi tient dans l'écran : « Terminer » doit rester visible sans faire défiler. */
+.hud-bottom { grid-template-columns: minmax(0, 1fr); }
+.sport .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sport .actions, .eco .actions { flex-wrap: wrap; justify-content: center; overflow: visible; }
+/* Menu : les noms passent à la ligne entre les mots, pas au milieu. */
+.dialog .grid { padding-inline: var(--space-2); gap: var(--space-1); }
+.dialog .tile { font-size: .7rem; overflow-wrap: normal; min-width: 0; hyphens: auto; }
+/* Grand écran : rien d'autre par-dessus les chiffres. */
+body:has(.eco:not([hidden])) :is(.top-hud, .bottom-hud) { visibility: hidden; }
+/* Fenêtres : mêmes marges que la feuille. */
+.dialog-body .note, .dialog-body .coords { padding: 0 var(--space-4); }
+.dialog-body .button.wide { display: flex; margin: var(--space-2) var(--space-4); }
+.dialog-body .actions { flex-wrap: wrap; }

@@ -639,3 +639,110 @@ await run('nouvelle : servie malgré le service worker', { serviceWorkers: 'allo
   await page.goto(next(url));
   await page.locator('.searchbox').waitFor();
 });
+
+const menu = async (page, label) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.locator('.dialog .tile', { hasText: label }).click();
+  await settle(page, 700);
+};
+
+await run('nouvelle : itinéraire et guidage', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.fill('.search-input', 'plaza');
+  await page.locator('.page .row', { hasText: 'Plaza de España' }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
+  await settle(page);
+  await shot(page, 'n08-itineraire');
+  await page.getByRole('button', { name: 'Démarrer' }).click();
+  await context.setGeolocation({ latitude: 28.46265, longitude: -16.2530, accuracy: 6 });
+  await settle(page, 3500);
+  assert.match(await page.locator('.maneuver').innerText(), /Tournez à droite/);
+  await shot(page, 'n09-guidage');
+  await page.getByRole('button', { name: 'Options du trajet' }).click();
+  await shot(page, 'n10-options');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await settle(page, 1000);
+  assert.equal(await page.locator('.maneuver').count(), 0);
+  assert.ok(await page.isVisible('.searchbox'));
+  assert.equal(await page.evaluate(async () => (await window.__map.getSource('route').getData()).features.length), 0, 'plus de trait bleu');
+});
+
+await run('nouvelle : zone hors ligne', {}, async ({ page, url }) => {
+  await page.goto(next(url, '#14/28.4636/-16.2518'));
+  await settle(page, 2000);
+  await menu(page, 'Hors ligne');
+  await page.getByRole('button', { name: 'Sélectionner une zone' }).click();
+  await settle(page, 500);
+  await page.mouse.move(70, 180);
+  await page.mouse.down();
+  await page.mouse.move(320, 430, { steps: 8 });
+  await page.mouse.up();
+  await settle(page, 500);
+  await shot(page, 'n11-rectangle');
+  await page.getByRole('button', { name: 'Télécharger' }).click();
+  await page.getByText('Zone 1').waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n12-zones');
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Supprimer Zone 1' }).click();
+  await settle(page, 1000);
+  assert.equal(await page.evaluate(() => caches.has('plans-offline')), false);
+});
+
+await run('nouvelle : randonnée et suivi', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(next(url, '#15/28.4650/-16.2515'));
+  await settle(page, 2000);
+  await menu(page, 'Randonnée');
+  await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
+  await page.locator('.sheet .row', { hasText: 'Sendero de Anaga' }).click();
+  await page.locator('.profile').waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n13-sentier');
+  await page.getByRole('button', { name: 'Suivre' }).click();
+  await page.getByText('restants').first().waitFor();
+  await settle(page);
+  await shot(page, 'n14-suivi');
+  await page.getByRole('button', { name: 'Grand écran' }).click();
+  await shot(page, 'n15-grand-ecran');
+  assert.equal(await page.isVisible('.sport'), false, 'rien ne recouvre le grand écran');
+  await page.locator('.eco').getByRole('button', { name: 'Carte' }).click();
+  const end = await page.getByRole('button', { name: 'Terminer' }).boundingBox();
+  assert.ok(end && end.x >= 0 && end.x + end.width <= page.viewportSize().width, '« Terminer » est à l’écran');
+  await page.getByRole('button', { name: 'Terminer' }).click();
+  await settle(page);
+  assert.equal(await page.locator('.sport').count(), 0);
+});
+
+await run('nouvelle : menu, réglages, calques, enregistrés, voiture', { device: 'iPhone SE' }, async ({ page, url }) => {
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await shot(page, 'n16-menu');
+  await page.locator('.dialog .tile', { hasText: 'Réglages' }).click();
+  await page.locator('summary', { hasText: 'Apparence' }).click();
+  await page.locator('.segmented button', { hasText: 'Sombre' }).first().click();
+  await settle(page, 700);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await shot(page, 'n17-reglages');
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await page.getByRole('button', { name: 'Type de carte' }).click();
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await settle(page, 700);
+  await shot(page, 'n18-calques');
+  await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
+  await menu(page, 'Enregistrés');
+  await page.locator('input[type=file]').setInputFiles('tests/fixtures/points.gpx');
+  await page.locator('.sheet .row', { hasText: 'points' }).waitFor();
+  await shot(page, 'n19-enregistres');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await menu(page, 'Voiture');
+  await page.getByRole('button', { name: 'Mémoriser ma place' }).click();
+  await page.locator('.car-pin').waitFor();
+  await shot(page, 'n20-voiture');
+});

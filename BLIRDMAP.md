@@ -64,7 +64,7 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [x] T5 Tests de fusion des stations (D3)
 - [x] T6 Tests de densité (D4)
 - [x] T7 e2e de la nouvelle interface : recherche, fiche, enregistrer
-- [ ] T8 e2e : itinéraire + guidage
+- [x] T8 e2e : itinéraire + guidage
 - [ ] T9 e2e : hors ligne, randonnée, transports, réglages
 - [ ] T10 Petit écran (320 px), paysage, ordinateur, thème sombre
 - [ ] T11 Accessibilité : noms des boutons, cibles >= 44 px, clavier, pas d'injection HTML
@@ -79,8 +79,8 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
 - [x] C6 `map/` : densité maîtrisée selon le zoom et le mode (D4)
 - [x] C7 Nouvelle coquille : recherche, actions, style neuf (clair/sombre)
 - [x] C8 Fonctions : recherche, catégories, résultats, fiche lieu
-- [ ] C9 Fonctions : itinéraire et guidage
-- [ ] C10 Fonctions : enregistrés, voiture, réglages, calques
+- [x] C9 Fonctions : itinéraire et guidage
+- [x] C10 Fonctions : enregistrés, voiture, réglages, calques
 - [ ] C11 Fonctions : hors ligne, randonnée, transports, position
 - [ ] C12 Bascule `index.html`, suppression de l'ancienne interface, README + CI
 
@@ -100,4 +100,4 @@ La logique métier testée est gardée ; seule l'interface repart de zéro.
   Pas encore dans `next.html` : itinéraire (C9), enregistrés, voiture, réglages, calques (C10), hors ligne, rando, transports (C11). La fiche n'a donc pas de bouton « Itinéraire ».
   Prochaine étape : C9. Restent aussi T2 (captures « avant ») et T12 (vrai iPhone).
 - 2026-12-31 — Deux sessions avaient travaillé en parallèle : on garde la coquille poussée (8ed6f6d) et on y branche les écrans restants via `app/nav.ts` (`go({ name, view: () => ({ title, body, top, bottom, overlay, page }) })`). Branchés : itinéraire, guidage, enregistrés, voiture, réglages, calques, menu, hors ligne, rando, boucles, sortie, carnet, sécurité. 148 tests + e2e existants OK, mais **ces écrans n'ont pas encore de parcours e2e** (C9–C11 restent ouverts). Manque aussi : transports (lignes, passages, sorties) dans `next.html`, et « soleil et ombres » à vérifier. Prochaine étape : T8, T9, puis porter `ui/transit.ts`. **Avant de commencer : `git pull` (il peut y avoir une autre session).**
-
+- 2026-12-31 — Parcours e2e ajoutés (itinéraire/guidage, hors ligne, rando/suivi, menu/réglages/calques/enregistrés/voiture). Corrigés d'après les captures : « Terminer » hors écran, grand écran recouvert par le panneau, mots coupés dans le menu, marges des fenêtres. Reste : porter les transports (`ui/transit.ts`) dans `next.html` (C11, fin de T9), « soleil et ombres » et boucles non testés, T10, T11, B1–B6, puis C12.
