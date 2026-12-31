@@ -746,3 +746,37 @@ await run('nouvelle : menu, réglages, calques, enregistrés, voiture', { device
   await page.locator('.car-pin').waitFor();
   await shot(page, 'n20-voiture');
 });
+
+await run('nouvelle : transports, lignes, horaires, sorties', {}, async ({ page, context, url }) => {
+  await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
+  await page.goto(next(url, '#15/28.4650/-16.2505'));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Type de carte' }).click();
+  await page.locator('.preset', { hasText: 'Transports' }).click();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: /lignes? ici/ }).waitFor({ timeout: 15_000 });
+  await settle(page);
+  await shot(page, 'n40-lignes');
+  await page.getByRole('button', { name: /lignes? ici/ }).click();
+  await settle(page, 600);
+  await shot(page, 'n41-liste');
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await settle(page, 600);
+  const at = await page.evaluate(() => window.__map.project([-16.2521, 28.4644]));
+  await page.mouse.click(at.x, at.y);
+  await page.getByText(/Intercambiador/).first().waitFor();
+  await page.getByText(/en direct/).first().waitFor();
+  await settle(page, 700);
+  await shot(page, 'n42-horaires');
+  // Les sorties de la station sont listées sous les horaires, et posées sur la carte de près.
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.evaluate(() => window.__map.jumpTo({ center: [-16.2521, 28.4644], zoom: 17.3 }));
+  await page.waitForFunction(() => window.__map.getLayer('exits') && window.__map.queryRenderedFeatures({ layers: ['exits'] }).length === 2);
+  await settle(page, 1500);
+  await shot(page, 'n42b-sorties');
+  const exit = await page.evaluate(() => window.__map.project([-16.2525, 28.4647]));
+  await page.mouse.click(exit.x, exit.y);
+  await page.locator('.dialog').getByText('Sortie 1').waitFor();
+  await page.locator('.dialog').getByRole('button', { name: 'Itinéraire' }).waitFor();
+});

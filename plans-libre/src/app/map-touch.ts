@@ -3,7 +3,7 @@ import { adminAt, adminSubject, adminTwin } from '../admin';
 import { categoryOf } from '../categories';
 import { haptic } from '../haptics';
 import { map } from '../map';
-import { STATION_LAYER, stationAt } from '../map-rules/station-layer';
+import { transitClick } from './transit';
 import { folders, openCluster } from '../places';
 import { bestPoi, poiDetail } from '../poi';
 import { placeRef, type WikiSubject } from '../wiki';
@@ -16,7 +16,7 @@ export function initMapTouch(app: App, openWiki: (subject: WikiSubject) => void)
   const free = () => ['home', 'place', 'results', 'saved', 'hike', 'wiki'].includes(app.router.name()) && Date.now() - pressed > 800;
 
   map.on('click', (e) => {
-    if (!free()) return;
+    if (!free() || transitClick(e)) return;
     const { x, y } = e.point;
     const features = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]]);
     const hit = features.find((f) => f.source === 'places' || f.source === 'places-pins');
@@ -26,9 +26,6 @@ export function initMapTouch(app: App, openWiki: (subject: WikiSubject) => void)
       haptic();
       return openFeature(hit!.properties.folder as string, hit!.properties.index as number);
     }
-    const stop = features.find((f) => f.layer.id === STATION_LAYER);
-    const station = stop && stationAt(stop.properties.index as number);
-    if (station) { haptic(); return app.openPlace({ lon: station.lon, lat: station.lat, name: station.name }); }
     const area = features.find((f) => f.layer.id === 'admin-names');
     const found = area && adminAt(area.properties.index as number);
     if (found) { haptic(); return openWiki(adminSubject(found)); }

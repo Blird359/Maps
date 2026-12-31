@@ -222,3 +222,11 @@ body:has(.eco:not([hidden])) :is(.top-hud, .bottom-hud) { visibility: hidden; }
 .dialog-body .note, .dialog-body .coords { padding: 0 var(--space-4); }
 .dialog-body .button.wide { display: flex; margin: var(--space-2) var(--space-4); }
 .dialog-body .actions { flex-wrap: wrap; }
+
+/* Transports */
+.transit-chip { position: fixed; z-index: 3; left: 12px; bottom: calc(var(--safe-b) + var(--sheet-visible) + 64px); min-height: var(--touch); padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow); font-weight: 700; }
+body:not([data-screen='home']) .transit-chip { display: none; }
+.badge:not(:has(.ic)) { width: auto; min-width: 24px; padding: 0 6px; border-radius: 6px; font-size: var(--text-xs); font-weight: 800; }
+.waits { display: flex; gap: var(--space-2); flex: none; padding-right: var(--space-3); font-weight: 700; font-size: var(--text-s); }
+.waits .live { color: var(--ok); }
+.waits .cancelled { text-decoration: line-through; color: var(--muted); }

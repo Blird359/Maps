@@ -61,9 +61,10 @@ export const heading = (text: string) => el('h3', null, text);
 export const actions = (...items: Child[]) => el('div', { class: 'actions scroll-x' }, ...items);
 export const chips = (...items: Child[]) => el('div', { class: 'chips scroll-x' }, ...items);
 export const linkButton = (label: string, href: string, i?: IconName, kind = '') => link(label, href, { icon: i, class: `button ${kind}` });
-export const colorBadge = (text: string, color: string) => {
+export const colorBadge = (text: string, color: string, ink = '#fff') => {
   const node = el('span', { class: 'badge' }, text);
   node.style.background = color;
+  node.style.color = ink;
   return node;
 };
 export const facts = (items: [string, string][]) => el('dl', { class: 'facts' }, items.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v))));
