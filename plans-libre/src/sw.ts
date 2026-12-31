@@ -14,7 +14,7 @@ declare const self: {
 self.addEventListener('message', (e) => { if (e.data?.type === 'SKIP_WAITING') void self.skipWaiting(); });
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/next\.html/] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/(old|next)\.html/] }));
 
 const OFFLINE = 'plans-offline';
 const offline = async (key: string) => (await caches.open(OFFLINE)).match(key);

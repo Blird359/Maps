@@ -27,6 +27,6 @@ export default defineConfig({
       },
     }),
   ],
-  build: { target: 'es2022', chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', next: 'next.html' } } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', old: 'old.html', next: 'next.html' } } },
   test: { environment: 'jsdom' },
 } as never);

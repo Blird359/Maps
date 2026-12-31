@@ -59,68 +59,26 @@
   </head>
   <body data-screen="home">
     <main id="map" aria-label="Carte"></main>
-
-    <div id="top">
-      <div class="searchbox">
-        <button id="search-open" type="button" aria-label="Rechercher un lieu"><span data-icon="search"></span><span id="search-label">Rechercher ici</span></button>
-        <button id="btn-settings" type="button" aria-label="Réglages" data-icon="settings"></button>
-      </div>
-      <div id="categories" class="chips scroll-x floating" aria-label="Catégories"></div>
-    </div>
-    <div id="search-area" hidden></div>
-    <div id="route-top" hidden></div>
-    <div id="guide" hidden></div>
-    <div id="guide-live" class="sr-only" aria-live="polite"></div>
-
-    <div id="side">
-      <button id="btn-layers" type="button" class="fab small" aria-label="Type de carte" data-icon="layers"></button>
-      <button id="btn-3d" type="button" class="fab small" aria-label="Vue 3D" aria-pressed="false">3D</button>
-      <button id="btn-compass" type="button" class="fab small" aria-label="Remettre le nord en haut" hidden><span class="needle"></span></button>
-    </div>
-    <div id="fabs">
-      <button id="btn-locate" type="button" class="fab" aria-label="Ma position" data-mode="off" data-icon="locate"></button>
-      <button id="btn-directions" type="button" class="fab primary" aria-label="Itinéraire" data-icon="directions"></button>
-    </div>
-    <button id="recenter" type="button" class="btn floating" hidden><span data-icon="navigation"></span><span>Recentrer</span></button>
-
-    <div id="banners">
+    <div id="app"></div>
+    <div class="banners">
       <div id="offline" class="banner" role="status" hidden>Hors connexion : zones téléchargées et déjà consultées uniquement.</div>
       <div id="update" class="banner" role="status" hidden>
         <span>Une nouvelle version est prête.</span>
-        <button id="update-now" type="button" class="btn primary">Mettre à jour</button>
-        <button id="update-later" type="button" class="btn">Plus tard</button>
+        <button id="update-now" type="button" class="button primary">Mettre à jour</button>
+        <button id="update-later" type="button" class="button">Plus tard</button>
       </div>
     </div>
-
-    <section id="sheet" aria-label="Détails" hidden>
-      <div id="sheet-header"></div>
-      <div id="sheet-body"></div>
-    </section>
-    <div id="guide-bottom" hidden></div>
-    <div id="eco" hidden></div>
-
-    <nav id="tabbar" aria-label="Navigation principale">
-      <button type="button" data-tab="explore"><span data-icon="explore"></span><span>Explorer</span></button>
-      <button type="button" data-tab="saved"><span data-icon="bookmark"></span><span>Enregistrés</span></button>
-      <button type="button" data-tab="offline"><span data-icon="offline"></span><span>Hors ligne</span></button>
-      <button type="button" data-tab="settings"><span data-icon="settings"></span><span>Réglages</span></button>
-    </nav>
-
-    <div id="search-page" class="page" hidden></div>
-    <div id="settings-page" class="page" hidden></div>
-    <div id="draw" hidden></div>
     <div id="toast" role="status" hidden></div>
-
+    <div id="live" class="sr-only" aria-live="polite"></div>
     <div id="ios-guide" role="dialog" aria-labelledby="ios-title" hidden>
       <h2 id="ios-title">Installer sur l'écran d'accueil</h2>
       <ol>
-        <li>Touchez <b>Partager</b> <span class="inline-icon" data-icon="share"></span> dans Safari (parfois dans le menu <b>…</b>).</li>
+        <li>Touchez <b>Partager</b> dans Safari (parfois dans le menu <b>…</b>).</li>
         <li>Choisissez <b>Sur l'écran d'accueil</b>.</li>
         <li>Touchez <b>Ajouter</b>.</li>
       </ol>
-      <button id="ios-guide-close" type="button" class="btn primary">Compris</button>
+      <button id="ios-guide-close" type="button" class="button primary">Compris</button>
     </div>
-
-    <script type="module" src="./src/main.ts"></script>
+    <script type="module" src="./src/app/main.ts"></script>
   </body>
 </html>
