@@ -278,3 +278,19 @@ input[type='checkbox']:checked::after { transform: translateX(18px); }
 .fabs { gap: var(--space-2); }
 /* Sur l'itinéraire, le bandeau du haut prend la place : seuls la boussole et « Ma position » restent. */
 body[data-screen='directions'] .fabs > .fab.small:not(:first-child) { display: none; }
+
+@media (min-width: 760px) {
+  .top-hud { right: auto; width: 420px; }
+  .sheet { top: var(--hud-top, 0px); }
+}
+/* Paysage bas : le bandeau d'itinéraire se resserre pour laisser voir « Démarrer ». */
+@media (min-width: 760px) and (max-height: 500px) {
+  .trip-ends { padding-top: 4px; }
+  .fields { gap: 4px; }
+  .trip-ends .modes { padding: 4px 0; }
+}
+/* Petits écrans : la barre de guidage tient sur deux lignes. */
+@media (max-width: 360px) {
+  .guide-bar { gap: 2px; padding-inline: var(--space-2); }
+  .guide-bar .button { padding-inline: var(--space-3); }
+}

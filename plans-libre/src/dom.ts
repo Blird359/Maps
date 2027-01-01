@@ -35,3 +35,9 @@ export const settings = {
     try { localStorage.setItem(`plans.${key}`, JSON.stringify(value)); } catch { /* stockage indisponible */ }
   },
 };
+
+/** Message à montrer pour une erreur : les pannes réseau du navigateur sont en anglais (« Failed to fetch »). */
+export const errorText = (e: unknown) => {
+  const error = e as Error;
+  return error.name === 'TypeError' || error.name === 'TimeoutError' ? 'Service injoignable : vérifiez la connexion.' : error.message;
+};

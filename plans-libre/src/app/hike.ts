@@ -16,7 +16,7 @@ import { sunTimes } from '../hike/sun';
 import { folders } from '../places';
 import { actions, button, facts, heading, note, row, status, toggle } from './ui';
 import { go } from './nav';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 import { drawTrail, drawTrails, fitTrail, trailAt } from './trail-map';
 import { profileChart } from './profile';
 import { clock } from './trip';
@@ -46,7 +46,7 @@ export function showHike() {
     } catch (e) {
       if (abort.aborted) return;
       trails.set(saved);
-      message.set(saved.length ? 'Hors connexion : sentiers enregistrés avec vos zones.' : (e as Error).message);
+      message.set(saved.length ? 'Hors connexion : sentiers enregistrés avec vos zones.' : errorText(e));
     }
   };
 

@@ -13,7 +13,7 @@ import { prefs } from '../prefs';
 import { mapPadding } from '../padding';
 import { actions, button, iconButton, note, row, status, toggle } from './ui';
 import { go, router } from './nav';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 import { haptic } from '../haptics';
 
 type Rect = { x1: number; y1: number; x2: number; y2: number };
@@ -108,11 +108,11 @@ function drawZone() {
         if (prefs.trailSearch) {
           try {
             if (!keepTrails(pack.id, await fetchTrails(area, abort))) toast('Pas assez de place pour garder les sentiers.', 6000);
-          } catch (e) { toast(`Carte enregistrée, mais sans les sentiers : ${(e as Error).message}`, 7000); }
+          } catch (e) { toast(`Carte enregistrée, mais sans les sentiers : ${errorText(e)}`, 7000); }
         }
         if (withRoutes && !abort.aborted) {
           try { updatePack(pack.id, { zoneId: (await downloadZone(area, pack.name)).id }); }
-          catch (e) { toast(`Carte enregistrée, mais sans itinéraires : ${(e as Error).message}`, 7000); }
+          catch (e) { toast(`Carte enregistrée, mais sans itinéraires : ${errorText(e)}`, 7000); }
         }
         version.update((v) => v + 1);
         haptic('success');
@@ -121,7 +121,7 @@ function drawZone() {
         if (router.name() === 'draw') router.back();
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
-        toast((e as Error).message, 7000);
+        toast(errorText(e), 7000);
         describe();
       } finally { busy = false; }
     };

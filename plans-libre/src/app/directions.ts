@@ -3,7 +3,7 @@ import { LngLatBounds, Marker, type MapMouseEvent } from 'maplibre-gl';
 import { el } from '../fw/dom';
 import { effect, onCleanup, signal } from '../fw/signal';
 import { listen } from '../fw/life';
-import { settings } from '../dom';
+import { settings, errorText } from '../dom';
 import { map } from '../map';
 import { lastFix, onFix, startWatching } from '../location';
 import { formatDistance, formatDuration, MODES, type Mode, type Route } from '../routing';
@@ -96,7 +96,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
       if (abort.aborted || (e as Error).name === 'AbortError') return;
       loading = false;
       key = '';
-      message.set((e as Error).message || 'Itinéraire indisponible.');
+      message.set(errorText(e) || 'Itinéraire indisponible.');
     }
   };
 
@@ -156,7 +156,7 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
         show(stops);
         const refined = await refineStops(stops, a, b, r, routeOptions(), controller.signal);
         if (!controller.signal.aborted) show(refined);
-      } catch (e) { if (!controller.signal.aborted) say((e as Error).message); }
+      } catch (e) { if (!controller.signal.aborted) say(errorText(e)); }
     };
     const d = modal('Arrêt sur le trajet', actions(STOP_KINDS.map((id) => button(CATEGORIES.find((c) => c.id === id)!.label, () => void load(id)))), list);
   };

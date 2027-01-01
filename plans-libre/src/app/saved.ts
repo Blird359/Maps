@@ -8,7 +8,7 @@ import { fit, folders, refreshPlaces } from '../places';
 import type { LngLat } from '../geo';
 import { actions, button, fileButton, heading, note, row } from './ui';
 import { getApp, go, router, savedVersion } from './nav';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 import { showTrail } from './hike';
 
 export const lines = (features: PlaceFeature[]) => features.flatMap((x) => x.geometry.type === 'LineString' ? [x.geometry.coordinates as LngLat[]]
@@ -27,7 +27,7 @@ async function importFiles(files: File[]) {
       fit(features);
       toast(`${count(features.length)} importé${features.length > 1 ? 's' : ''}${skipped ? `, ${skipped} ignoré(s)` : ''}.`);
       void navigator.storage?.persist?.();
-    } catch (e) { toast(`${file.name} : ${(e as Error).message}`, 6000); }
+    } catch (e) { toast(`${file.name} : ${errorText(e)}`, 6000); }
   }
 }
 

@@ -1,4 +1,5 @@
 /** Recherche plein écran : catégories, récents, lieux enregistrés, puis Photon. */
+import { errorText } from '../dom';
 import { el, type Child } from '../fw/dom';
 import { abortSignal, debounce } from '../fw/life';
 import { signal, untrack } from '../fw/signal';
@@ -82,7 +83,7 @@ export function searchScreen(app: App, options: { title?: string; pick?: (p: Pla
         status.set(places.length || matchCategories(q).length ? '' : 'Aucun résultat.');
       } catch (e) {
         if (mine.signal.aborted) return;
-        status.set(navigator.onLine ? (e as Error).message : 'Recherche indisponible hors connexion.');
+        status.set(navigator.onLine ? errorText(e) : 'Recherche indisponible hors connexion.');
       }
     };
     const later = debounce(() => void run(), 300);

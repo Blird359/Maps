@@ -1,4 +1,5 @@
 /** Boucles : on choisit le départ et la distance, plusieurs propositions s'affichent sur la carte. */
+import { errorText } from '../dom';
 import { Marker, type MapMouseEvent } from 'maplibre-gl';
 import { onCleanup, signal, untrack } from '../fw/signal';
 import { listen } from '../fw/life';
@@ -53,7 +54,7 @@ export function showLoop() {
       fitTrail(loops.peek().map((l) => l.coords));
     } catch (e) {
       if (abort.aborted) return;
-      message.set((e as Error).message);
+      message.set(errorText(e));
     }
     busy.set(false);
   };

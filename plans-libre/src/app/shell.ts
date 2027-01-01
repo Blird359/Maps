@@ -48,6 +48,9 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
       : { top: Math.max(90, hud.top.offsetHeight + 40), bottom: Math.min(sheet.visible(), window.innerHeight * 0.5) + 30, left: 45, right: 60 };
   });
 
+  // Grand écran et paysage : la feuille commence sous le bandeau du haut au lieu de passer dessous.
+  if ('ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--hud-top',
+    hud.top.offsetHeight ? `${hud.top.offsetHeight + hud.top.offsetTop + 6}px` : '0px')).observe(hud.top);
   const idle = () => router.name() === 'home';
   const top = el('div', { class: 'top', hidden: () => !idle() || immersive() },
     el('button', { type: 'button', class: 'searchbox', onclick: () => app.openSearch() }, icon('search'), 'Rechercher un lieu'),
@@ -85,6 +88,8 @@ export function createShell(root: HTMLElement, controls: MapControls): App {
     // Seul un changement d'écran relance cet effet.
     untrack(() => {
       document.body.dataset.screen = now?.name ?? 'home';
+      // Une fenêtre ouverte appartient à l'écran quitté : « retour » ne doit pas la laisser au-dessus du suivant.
+      document.querySelectorAll('dialog.dialog').forEach((d) => d.remove());
       if (now) immersive.set(false);
       const view = now?.view;
       page.hidden = view?.kind !== 'page';
