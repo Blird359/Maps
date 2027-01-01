@@ -22,7 +22,7 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg}', 'icons/*.png', 'models/**/*.glb'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg}', '**/*-latin-*.woff2', 'icons/*.png', 'models/**/*.glb'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),

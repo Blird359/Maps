@@ -1,4 +1,7 @@
 /** Interface principale (`index.html`) ; l'ancienne reste disponible dans `old.html`. */
+import '@fontsource/space-grotesk/latin-500.css';
+import '@fontsource/space-grotesk/latin-700.css';
+import '@fontsource/space-grotesk/latin-ext-700.css';
 import './style.css';
 import { initAdmin } from '../admin';
 import { initHikeLayers } from '../hike/layers';

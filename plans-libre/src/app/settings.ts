@@ -22,7 +22,7 @@ function content() {
   return [
     group('Apparence',
       seg('theme', 'Thème', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]),
-      seg('accent', 'Couleur', [['bleu', 'Bleu'], ['vert', 'Vert'], ['violet', 'Violet'], ['orange', 'Orange'], ['rose', 'Rose']]),
+      seg('accent', 'Couleur', [['bleu', 'Citron'], ['vert', 'Vert'], ['violet', 'Violet'], ['orange', 'Orange'], ['rose', 'Rose']]),
       seg('uiScale', 'Taille de l’interface', size),
       sw('animations', 'Animations'),
       sw('haptics', 'Vibrations', 'Sur iPhone : seulement jusqu’à iOS 26.4, sauf sur les interrupteurs.')),
