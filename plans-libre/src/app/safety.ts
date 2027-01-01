@@ -8,7 +8,7 @@ import { CATEGORIES } from '../categories';
 import { distance, toMeters, type LngLat } from '../geo';
 import { formatDistance } from '../routing';
 import { actions, button, modal, linkButton, row, status } from './ui';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 
 export function positionMessage(lat: number, lon: number, accuracy: number, now = new Date()) {
   const at = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -40,7 +40,7 @@ function nearest(lon: number, lat: number) {
       list.set(found.length ? found.slice(0, 5).map((p) => row('pin', p.name,
         `${formatDistance(distance([lon, lat], [p.lon, p.lat]))} à vol d’oiseau, vers le ${heading([lon, lat], [p.lon, p.lat])} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`))
         : [status('Rien de connu dans OpenStreetMap à 5 km.')]);
-    } catch (e) { list.set([status((e as Error).message)]); }
+    } catch (e) { list.set([status(errorText(e))]); }
   };
   return el('div', null, actions(
     button('Points d’eau', () => void load('eau'), { icon: 'search' }),

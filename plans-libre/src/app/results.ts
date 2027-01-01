@@ -1,4 +1,5 @@
 /** Lieux d'une catégorie autour de la vue : liste, pastilles sur la carte, critères. */
+import { errorText } from '../dom';
 import { LngLatBounds, Marker } from 'maplibre-gl';
 import { el, type Child } from '../fw/dom';
 import { listen, timeout } from '../fw/life';
@@ -70,7 +71,7 @@ export function resultsScreen(app: App, category: Category) {
         if (frame) fit();
       } catch (e) {
         if (mine.signal.aborted) return;
-        message.set((e as Error).message);
+        message.set(errorText(e));
         moved.set(true);
         state.set('error');
       }

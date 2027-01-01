@@ -1,7 +1,7 @@
 /** Mode « Transports » : lignes en couleur, arrêts et prochains passages. */
 import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
 import { el, mount } from '../fw/dom';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 import { map, onStyle, styleReady } from '../map';
 import { onPrefs, prefs } from '../prefs';
 import { distance } from '../geo';
@@ -45,7 +45,7 @@ const fail = (e: unknown) => {
   retryAfter = Date.now() + 30_000;
   if (Date.now() - lastError < 30_000) return;
   lastError = Date.now();
-  toast((e as Error).message, 5000);
+  toast(errorText(e), 5000);
 };
 
 function paint() {
@@ -173,7 +173,7 @@ export function showDepartures(stop: TransitStop) {
           el('span', { class: 'waits' }, group.map((d) => el('span', { class: d.cancelled ? 'cancelled' : d.realTime ? 'live' : '' }, waitLabel(d)))));
       }));
     } catch (e) {
-      if (!controller.signal.aborted) mount(list, status((e as Error).message));
+      if (!controller.signal.aborted) mount(list, status(errorText(e)));
     }
   };
   const ways = el('div');

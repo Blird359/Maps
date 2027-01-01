@@ -20,7 +20,7 @@ import type { Place } from '../place';
 import { actions, button, modal, iconButton, note, row, status, toggle } from './ui';
 import { haptic } from '../haptics';
 import { go, router } from './nav';
-import { toast } from '../dom';
+import { toast, errorText } from '../dom';
 import { alternativeAt, clearRoutes, drawRoutes } from './route-map';
 import { arrival, computeRoutes, etaMessage, routeOptions } from './trip';
 import { speak } from './voice';
@@ -88,7 +88,7 @@ export function startGuidance(trip: Trip) {
         follows();
         redraw();
         toast('Itinéraire recalculé.');
-      } catch (e) { if (!dead) toast((e as Error).message); }
+      } catch (e) { if (!dead) toast(errorText(e)); }
       finally { rerouting = false; }
     };
 
@@ -177,7 +177,7 @@ export function startGuidance(trip: Trip) {
             list.replaceChildren(...(found.length ? found.map((s: Stop) => row('pin', s.place.name,
               `à ${formatDistance(s.along, prefs.units)} devant · détour d’environ ${formatDuration(s.extra)}`, act(() => changeStop(s.place))))
               : [status('Aucun lieu trouvé près de la suite du trajet.')]));
-          } catch (e) { list.replaceChildren(status((e as Error).message)); }
+          } catch (e) { list.replaceChildren(status(errorText(e))); }
         };
         content.replaceChildren(back(), actions(STOP_KINDS.map((id) => button(CATEGORIES.find((k) => k.id === id)!.label, () => void load(id)))), list);
       };

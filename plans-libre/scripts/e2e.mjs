@@ -683,6 +683,35 @@ await run('nouvelle : itinéraire et guidage', {}, async ({ page, context, url }
   assert.equal(await page.evaluate(async () => (await window.__map.getSource('route').getData()).features.length), 0, 'plus de trait bleu');
 });
 
+await run('nouvelle : retour avec fenêtre ouverte, paysage, serveurs en panne', {}, async ({ page, context, url, errors }) => {
+  await context.setGeolocation({ latitude: 28.4622, longitude: -16.2530, accuracy: 8 });
+  await page.goto(next(url));
+  await settle(page, 2000);
+  await page.getByRole('button', { name: 'Restaurants' }).click();
+  await settle(page, 700);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.goBack();
+  await settle(page, 700);
+  assert.equal(await page.locator('dialog').count(), 0, '« retour » ferme la fenêtre ouverte');
+  // Paysage : le bandeau ne doit pas recouvrir « Démarrer ».
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Itinéraire' }).click();
+  await page.fill('.search-input', 'plaza');
+  await page.locator('.page .row', { hasText: 'Plaza de España' }).click();
+  await page.getByRole('button', { name: 'Démarrer' }).waitFor({ timeout: 10_000 });
+  await settle(page);
+  await shot(page, 'n50-paysage');
+  await page.getByRole('button', { name: 'Démarrer' }).click({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await settle(page, 700);
+  // Panne du serveur de recherche : un message en français.
+  await page.route(/photon/i, (r) => r.abort());
+  await page.locator('.searchbox').click();
+  await page.fill('.search-input', 'mairie');
+  await page.getByText('Service injoignable').waitFor({ timeout: 8000 });
+  errors.length = 0; // la requête coupée exprès laisse une trace dans la console
+});
+
 await run('nouvelle : zone hors ligne', {}, async ({ page, url }) => {
   await page.goto(next(url, '#14/28.4636/-16.2518'));
   await settle(page, 2000);
