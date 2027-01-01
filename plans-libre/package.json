@@ -13,6 +13,7 @@
   "author": "",
   "license": "AGPL-3.0-or-later",
   "dependencies": {
+    "@fontsource/space-grotesk": "^6.0.2",
     "@mapbox/polyline": "^1.2.1",
     "@tmcw/togeojson": "^7.1.4",
     "@turf/helpers": "^7.5.1",

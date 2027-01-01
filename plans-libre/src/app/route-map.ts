@@ -21,9 +21,9 @@ function paint() {
   const layout = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
   const before = map.getLayer('road-name') ? 'road-name' : undefined;
   map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout,
-    paint: { 'line-color': ['case', ['get', 'main'], '#0b3f91', '#6d7787'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 8, 18, 20] } }, before);
+    paint: { 'line-color': ['case', ['get', 'main'], '#151716', '#6d7787'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 8, 18, 20] } }, before);
   map.addLayer({ id: 'route', type: 'line', source: 'route', layout,
-    paint: { 'line-color': ['case', ['get', 'main'], '#2f86ff', '#b6c0d0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 18, 14] } }, before);
+    paint: { 'line-color': ['case', ['get', 'main'], '#c8ff4d', '#b6c0d0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 18, 14] } }, before);
 }
 
 export function drawRoutes(list: Route[], index: number, pick: (index: number) => void) {

@@ -294,3 +294,87 @@ body[data-screen='directions'] .fabs > .fab.small:not(:first-child) { display: n
   .guide-bar { gap: 2px; padding-inline: var(--space-2); }
   .guide-bar .button { padding-inline: var(--space-3); }
 }
+
+/* ================= Style « A · Pouce » : panneaux sombres, accent citron, tout sous le pouce. ================= */
+:root, :root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151716; --fg: #f4f6ef; --muted: #b6bdb4; --line: #3a3e3b; --field: #272a28;
+  --accent: #c8ff4d; --accent-fg: #151716; --accent-soft: #272a28;
+  --danger: #ff8b80; --danger-soft: #45282a; --ok: #81d998; --warn: #ffbd6b;
+  --shadow: 0 6px 24px #0000004d;
+  --radius-s: 14px; --radius-m: 20px; --radius-l: 32px;
+  --display: 'Space Grotesk', system-ui, sans-serif;
+  --dock: 0px;
+}
+:root[data-theme][data-accent='vert'] { --accent: #6fd8a8; --accent-fg: #042a1a; }
+:root[data-theme][data-accent='violet'] { --accent: #c3a6ff; --accent-fg: #24104f; }
+:root[data-theme][data-accent='orange'] { --accent: #ffb777; --accent-fg: #3d1c00; }
+:root[data-theme][data-accent='rose'] { --accent: #ff9fc2; --accent-fg: #45071f; }
+
+h1, h2, h3, .maneuver b, .guide-bar .eta b { font-family: var(--display); }
+
+.dock { position: fixed; z-index: 4; left: 10px; right: 10px; bottom: calc(var(--safe-b) + 10px); max-width: 460px; margin-inline: auto; display: grid; gap: var(--space-3); padding: 20px 16px 16px; border-radius: 36px; background: var(--bg); box-shadow: var(--shadow); }
+.dock h1 { margin: 0 4px; font-size: 1.9rem; line-height: 1.1; }
+.shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.shortcut { display: grid; align-content: center; min-height: 82px; padding: 12px 16px; border-radius: 24px; background: var(--field); text-align: left; }
+.shortcut b { font: 700 1.45rem/1.2 var(--display); white-space: nowrap; }
+.shortcut span { font-size: var(--text-s); font-weight: 600; }
+.shortcut.lead { background: var(--accent); color: var(--accent-fg); }
+.envies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.envie { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 66px; border: 1px solid var(--line); border-radius: 22px; font-size: var(--text-xs); font-weight: 600; }
+.envie .ic { width: 24px; height: 24px; }
+.envie .badge .ic { width: 15px; height: 15px; }
+.dock .searchbox { width: 100%; max-width: none; margin: 0; height: 56px; justify-content: space-between; padding: 0 22px; background: var(--fg); color: var(--bg); font-weight: 600; box-shadow: none; }
+
+/* Accueil : les boutons de carte en haut à droite, loin du panneau. */
+body[data-screen='home'] .fabs { top: calc(var(--safe-t) + 12px); bottom: auto; }
+.fabs { gap: var(--space-2); }
+.fab, .fab.small { border-radius: 16px; }
+body[data-screen='home'] #map .maplibregl-ctrl-bottom-left { bottom: calc(var(--dock) + var(--safe-b) + 12px); }
+body[data-screen='home'] #toast { top: calc(var(--safe-t) + 16px); max-width: 64vw; }
+
+.sheet { left: 6px; right: 6px; }
+.button { min-height: 48px; }
+.button.primary { font-family: var(--display); font-weight: 700; }
+.chip { background: var(--bg); }
+.chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+
+/* Itinéraire : la durée en très grand, un seul gros bouton pour partir. */
+body[data-screen='directions'] .sheet-header h2 { font-size: 2.6rem; line-height: 1; color: var(--accent); }
+body[data-screen='directions'] .sheet-body .actions .button.primary { flex: 1 0 100%; min-height: 62px; font-size: 1.3rem; }
+.trip-ends { border-radius: 28px; }
+.modes button[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+.guide-bar .eta b { font-size: 1.8rem; color: var(--accent); }
+
+.monument span { color: #151716; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+:root[data-theme='dark'] .monument span { color: #f4f6ef; text-shadow: 0 0 3px #151716, 0 0 3px #151716, 0 0 3px #151716; }
+.me-dot { background: #151716; border-color: var(--accent); border-width: 5px; }
+.me-cone { background: linear-gradient(#15171600, #151716a0); }
+.me.stale .me-dot { background: #9aa4b2; }
+:root[data-theme='dark'] .me-dot { background: var(--accent); border-color: #151716; }
+
+@media (min-width: 760px) {
+  .dock { right: auto; width: 400px; margin: 0; }
+  .sheet { left: 0; right: auto; }
+  body[data-screen='home'] #map .maplibregl-ctrl-bottom-left { left: 420px; bottom: 2px; }
+}
+/* Écran très bas (paysage) : le panneau garde l'essentiel. */
+@media (max-height: 500px) {
+  .dock { padding: 12px; gap: var(--space-2); width: 380px; right: auto; margin: 0; }
+  .dock h1, .dock .shortcuts { display: none; }
+}
+/* En haut à gauche : en bas, la puce cachait les stations juste au-dessus du panneau. */
+body[data-screen='home'] .transit-chip { top: calc(var(--safe-t) + 12px); bottom: auto; }
+body[data-screen='home'] .banners { bottom: calc(var(--dock) + var(--safe-b) + 40px); }
+/* Petits iPhone : un panneau plus bas pour laisser de la carte. */
+@media (max-height: 700px) and (min-height: 501px) {
+  .dock { gap: var(--space-2); padding: 14px 12px 12px; }
+  .dock h1 { display: none; }
+  .shortcut { min-height: 60px; padding-block: 8px; }
+  .shortcut b { font-size: 1.15rem; }
+  .envie { min-height: 58px; }
+  .dock .searchbox { height: 50px; }
+}
+/* Les fenêtres montent du bas, comme le panneau : sous le pouce et sans laisser dépasser l'accueil. */
+.dialog { margin: auto auto calc(var(--safe-b) + 6px); width: min(440px, calc(100vw - 12px)); max-height: calc(100dvh - var(--safe-t) - 40px); }

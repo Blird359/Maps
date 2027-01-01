@@ -569,7 +569,7 @@ await run('nouvelle : catégorie, fiche, avis, retour', {}, async ({ page, url }
   await page.goto(next(url));
   await settle(page, 3000);
   await shot(page, 'n01-accueil');
-  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.getByRole('button', { name: 'Restaurants' }).click();
   await page.locator('.result', { hasText: 'La Cazuela' }).waitFor();
   await settle(page);
   assert.equal(await page.locator('.result-pin').count(), 4);
@@ -626,7 +626,7 @@ await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'da
   await settle(page);
   await shot(page, 'n06-monument-sombre');
   await page.getByRole('button', { name: 'Fermer' }).click();
-  await page.locator('.top .chip', { hasText: 'Restaurants' }).click();
+  await page.getByRole('button', { name: 'Restaurants' }).click();
   await page.locator('.result').first().waitFor();
   await settle(page);
   await shot(page, 'n07-resultats-sombre');
@@ -689,7 +689,7 @@ await run('nouvelle : retour avec fenêtre ouverte, paysage, serveurs en panne',
   await settle(page, 2000);
   await page.getByRole('button', { name: 'Restaurants' }).click();
   await settle(page, 700);
-  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Type de carte' }).click();
   await page.goBack();
   await settle(page, 700);
   assert.equal(await page.locator('dialog').count(), 0, '« retour » ferme la fenêtre ouverte');
