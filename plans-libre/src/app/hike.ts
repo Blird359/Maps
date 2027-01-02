@@ -68,7 +68,7 @@ export function showHike() {
       body: [
         button('Chercher les sentiers ici', () => void search(abort), { icon: 'search', kind: 'primary', wide: true }),
         actions(
-          button('Sécurité', showSafety, { icon: 'shield' }),
+          button('Urgence', showSafety, { icon: 'shield' }),
           button('Boucles', showLoop, { icon: 'walk' }),
           button('Sortie libre', () => followTrail('Sortie libre', []), { icon: 'navigation' }),
           button('Carnet', showTrips, { icon: 'history' })),
@@ -133,7 +133,7 @@ export function showTrail(name: string, trace: LngLat[][], trail?: Trail, known?
         },
         actions(
           button('Suivre', () => followTrail(name, trace), { icon: 'navigation', kind: 'primary' }),
-          button('Sécurité', showSafety, { icon: 'shield' })),
+          button('Urgence', showSafety, { icon: 'shield' })),
         () => { const s = samples(); return s ? profileChart(s) : el('p', { class: 'note' }, 'Calcul du profil…'); },
         trace.length > 1 ? note(`Le tracé a ${trace.length} morceaux séparés : dénivelé et profil sont indicatifs.`) : null,
         note(`${known ? '' : 'Durée sans les pauses (norme DIN 33466). '}Dénivelés estimés d’après le relief Mapterhorn.`),

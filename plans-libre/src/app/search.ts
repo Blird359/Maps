@@ -38,7 +38,8 @@ export function searchScreen(app: App, options: { title?: string; pick?: (p: Pla
   }));
 
   const idle = (): Child => {
-    const shortcuts = (['Domicile', 'Travail'] as const).map((name) => {
+    // En accueil ils sont déjà en haut de la carte : seulement quand on choisit un départ ou une arrivée.
+    const shortcuts = (options.pick ? ['Domicile', 'Travail'] as const : []).map((name) => {
       const hit = saved().find((s) => s.folder === name);
       return hit ? placeRow(hit.place, name === 'Domicile' ? 'home' : 'work', name) : null;
     });

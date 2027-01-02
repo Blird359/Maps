@@ -9,6 +9,7 @@ import { distance, toMeters, type LngLat } from '../geo';
 import { formatDistance } from '../routing';
 import { actions, button, modal, linkButton, row, status } from './ui';
 import { toast, errorText } from '../dom';
+import { go } from './nav';
 
 export function positionMessage(lat: number, lon: number, accuracy: number, now = new Date()) {
   const at = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -47,15 +48,21 @@ function nearest(lon: number, lat: number) {
     button('Refuges', () => void load('refuge'), { icon: 'search' })), () => list());
 }
 
-export function showSafety() {
+/** Le contenu sert à la fois à l'onglet et à la fenêtre ouverte pendant une randonnée. */
+function content(): Node[] {
   startWatching();
   const fix = lastFix;
   const message = fix ? positionMessage(fix.lat, fix.lon, fix.accuracy, new Date(fix.time)) : '';
-  modal('Sécurité',
+  return [
     el('p', { class: 'coords' }, fix ? `${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} (±${Math.round(fix.accuracy)} m)` : 'Position inconnue pour le moment.'),
     actions(
+      linkButton('Appeler le 112', 'tel:112', 'phone', 'danger'),
       fix ? button('Envoyer ma position', () => void shareText(message), { icon: 'share', kind: 'primary' }) : null,
-      fix ? linkButton('Par SMS', `sms:?&body=${encodeURIComponent(message)}`) : null,
-      linkButton('Appeler le 112', 'tel:112', undefined, 'danger')),
-    fix && prefs.routeSearch ? nearest(fix.lon, fix.lat) : null);
+      fix ? linkButton('Par SMS', `sms:?&body=${encodeURIComponent(message)}`) : null),
+    ...(fix && prefs.routeSearch ? [nearest(fix.lon, fix.lat)] : []),
+  ];
 }
+
+export const showSafety = () => void modal('Urgence', ...content());
+
+export const showSafetyScreen = () => go({ name: 'safety', view: () => ({ title: 'Urgence', snap: 'full', body: content() }) });
