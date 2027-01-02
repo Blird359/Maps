@@ -19,12 +19,11 @@ function draw(color: string, glyph: string, size = 56, scale = 1): ImageData | n
   g.lineWidth = 3 * scale;
   g.strokeStyle = '#fff';
   g.stroke();
-  const s = size * 0.56 / 24;
-  g.translate(size / 2 - 12 * s, size / 2 - 12 * s);
+  const s = size * 0.6 / 256;
+  g.translate(size / 2 - 128 * s, size / 2 - 128 * s);
   g.scale(s, s);
-  g.lineWidth = 2.2;
-  g.lineCap = g.lineJoin = 'round';
-  g.stroke(new Path2D(GLYPHS[glyph]!));
+  g.fillStyle = '#fff';
+  g.fill(new Path2D(GLYPHS[glyph]!));
   return g.getImageData(0, 0, size, size);
 }
 

@@ -614,7 +614,8 @@ await run('nouvelle : recherche, fiche, enregistrer', {}, async ({ page, url }) 
   await page.getByRole('button', { name: 'Retour' }).click();
   await settle(page, 500);
   await page.click('.searchbox');
-  await page.locator('.page .row', { hasText: 'Domicile' }).waitFor();
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await page.locator('.quick', { hasText: 'Domicile' }).locator('small', { hasText: /\d/ }).waitFor();
 });
 
 await run('nouvelle : monument, thème sombre, petit écran', { colorScheme: 'dark', device: 'iPhone SE' }, async ({ page, url }) => {
@@ -648,9 +649,10 @@ await run('nouvelle : service worker, hors connexion, ancienne adresse', { servi
   await context.setOffline(false);
 });
 
-const menu = async (page, label) => {
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.locator('.dialog .tile', { hasText: label }).click();
+// Chaque fonction a un seul chemin : un onglet, puis au plus une ligne.
+const go = async (page, tab, row) => {
+  await page.locator('.tabbar button', { hasText: tab }).click();
+  if (row) await page.locator('.sheet .row', { hasText: row }).click();
   await settle(page, 700);
 };
 
@@ -715,7 +717,7 @@ await run('nouvelle : retour avec fenêtre ouverte, paysage, serveurs en panne',
 await run('nouvelle : zone hors ligne', {}, async ({ page, url }) => {
   await page.goto(next(url, '#14/28.4636/-16.2518'));
   await settle(page, 2000);
-  await menu(page, 'Hors ligne');
+  await go(page, 'Enregistrés', 'Cartes hors ligne');
   await page.getByRole('button', { name: 'Sélectionner une zone' }).click();
   await settle(page, 500);
   await page.mouse.move(70, 180);
@@ -739,7 +741,7 @@ await run('nouvelle : randonnée et suivi', {}, async ({ page, context, url }) =
   await context.setGeolocation({ latitude: 28.4636, longitude: -16.2518, accuracy: 6 });
   await page.goto(next(url, '#15/28.4650/-16.2515'));
   await settle(page, 2000);
-  await menu(page, 'Randonnée');
+  await go(page, 'Rando');
   await page.getByRole('switch', { name: /Pentes raides/ }).dispatchEvent('click');
   await page.waitForFunction(() => !!window.__map.getLayer('slopes'));
   await page.getByRole('button', { name: 'Chercher les sentiers ici' }).click();
@@ -765,9 +767,11 @@ await run('nouvelle : randonnée et suivi', {}, async ({ page, context, url }) =
 await run('nouvelle : menu, réglages, calques, enregistrés, voiture', { device: 'iPhone SE' }, async ({ page, url }) => {
   await page.goto(next(url));
   await settle(page, 2000);
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await shot(page, 'n16-menu');
-  await page.locator('.dialog .tile', { hasText: 'Réglages' }).click();
+  await go(page, 'Urgence');
+  await page.getByRole('link', { name: 'Appeler le 112' }).waitFor();
+  await shot(page, 'n16-urgence');
+  await go(page, 'Carte');
+  await page.getByRole('button', { name: 'Réglages' }).click();
   await page.locator('summary', { hasText: 'Apparence' }).click();
   await page.locator('.segmented button', { hasText: 'Sombre' }).first().click();
   await settle(page, 700);
@@ -779,12 +783,13 @@ await run('nouvelle : menu, réglages, calques, enregistrés, voiture', { device
   await settle(page, 700);
   await shot(page, 'n18-calques');
   await page.locator('.dialog').getByRole('button', { name: 'Fermer' }).click();
-  await menu(page, 'Enregistrés');
+  await go(page, 'Enregistrés');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/points.gpx');
   await page.locator('.sheet .row', { hasText: 'points' }).waitFor();
   await shot(page, 'n19-enregistres');
   await page.getByRole('button', { name: 'Fermer' }).click();
-  await menu(page, 'Voiture');
+  await shot(page, 'n19b-liste');
+  await go(page, 'Enregistrés', 'Ma voiture');
   await page.getByRole('button', { name: 'Mémoriser ma place' }).click();
   await page.locator('.car-pin').waitFor();
   await shot(page, 'n20-voiture');
@@ -830,7 +835,7 @@ await run('nouvelle : boucles, ombres et lien partagé', {}, async ({ page, cont
   await settle(page, 2000);
   const centre = await page.evaluate(() => window.__map.getCenter().toArray());
   assert.ok(Math.abs(centre[0] + 16.2515) < 0.001 && Math.abs(centre[1] - 28.464) < 0.001, 'le lien ouvre le bon endroit');
-  await menu(page, 'Randonnée');
+  await go(page, 'Rando');
   await page.getByRole('button', { name: 'Boucles' }).click();
   await page.getByRole('button', { name: 'Proposer des boucles' }).click();
   await page.getByRole('button', { name: 'Proposer d’autres boucles' }).waitFor({ timeout: 60_000 });

@@ -107,7 +107,7 @@ input.switch:not([switch]), input.switch { flex: none; width: 46px; height: 28px
 .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: var(--space-1); padding: 14px var(--space-2); border-bottom: 1px solid var(--line); }
 .tile { display: grid; justify-items: center; align-content: start; gap: 6px; padding: var(--space-2) 2px; font-size: .76rem; text-align: center; }
 .cat-badge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; flex: none; }
-.cat-badge .ic { width: 15px; height: 15px; stroke-width: 2.3; }
+.cat-badge .ic { width: 15px; height: 15px; }
 .tile .cat-badge { width: 46px; height: 46px; }
 .tile .cat-badge .ic { width: 24px; height: 24px; }
 

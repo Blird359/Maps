@@ -10,6 +10,9 @@ import { actions, button, fileButton, heading, note, row } from './ui';
 import { getApp, go, router, savedVersion } from './nav';
 import { toast, errorText } from '../dom';
 import { showTrail } from './hike';
+import { showCar } from './car';
+import { showOffline } from './offline';
+import { car, elapsed } from '../daily/car';
 
 export const lines = (features: PlaceFeature[]) => features.flatMap((x) => x.geometry.type === 'LineString' ? [x.geometry.coordinates as LngLat[]]
   : x.geometry.type === 'MultiLineString' ? x.geometry.coordinates as LngLat[][] : []);
@@ -46,6 +49,9 @@ export function showSaved() {
   const icon = (name: string) => (name === 'Domicile' ? 'home' : name === 'Travail' ? 'work' : 'bookmark');
 
   const all = () => [
+    row('car', 'Ma voiture', car() ? `Garée depuis ${elapsed(car()!.time)}` : 'Aucune place enregistrée', showCar),
+    row('offline', 'Cartes hors ligne', 'Consulter la carte sans connexion', showOffline),
+    heading('Mes listes'),
     actions(
       // Pas de filtre `accept` : iOS grise souvent les .gpx et .kml sinon.
       fileButton('Importer GPX, KML, CSV', (files) => void importFiles(files), { multiple: true }),
