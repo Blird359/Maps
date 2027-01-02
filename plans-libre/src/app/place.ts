@@ -1,5 +1,6 @@
 /** Fiche d'un lieu : horaires, contact, photos, critères et avis. */
 import { Marker } from 'maplibre-gl';
+import { pinMarker } from '../pins';
 import { el, type Child } from '../fw/dom';
 import { onCleanup, signal } from '../fw/signal';
 import { CATEGORIES } from '../categories';
@@ -146,7 +147,7 @@ export function placeScreen(app: App, place: Place) {
     let marker: Marker | null = null;
     // Lieu connu : son icône grandit. Adresse ou repère sans icône : épingle rouge.
     if (place.spot || place.category) selectPlace({ lon: place.lon, lat: place.lat, name: place.name, category: place.category, saved: place.spot === 'saved' });
-    else marker = new Marker({ color: '#ea4335' }).setLngLat([place.lon, place.lat]).addTo(map);
+    else marker = new Marker(pinMarker('#ea4335')).setLngLat([place.lon, place.lat]).addTo(map);
     onCleanup(() => { marker?.remove(); selectPlace(null); document.querySelector('.dialog')?.remove(); });
     // Après l'ouverture de la feuille, pour que le lieu reste visible à côté d'elle.
     queueMicrotask(() => {

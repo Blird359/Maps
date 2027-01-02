@@ -1,5 +1,6 @@
 /** Aperçu d'itinéraire : départ et arrivée en haut, modes, puis « Démarrer ». */
 import { LngLatBounds, Marker, type MapMouseEvent } from 'maplibre-gl';
+import { pinMarker } from '../pins';
 import { el } from '../fw/dom';
 import { effect, onCleanup, signal } from '../fw/signal';
 import { listen } from '../fw/life';
@@ -174,11 +175,11 @@ export function showDirections(destination: Place, startNow = false, forced?: Mo
     onCleanup(() => { onPosition = null; request?.abort(); loading = false; clearRoutes(); });
     listen<MapMouseEvent>(map, 'click', (e) => { const i = alternativeAt(e); if (i !== undefined) pick(i); });
     const end = to();
-    if (end !== 'me') { const marker = new Marker({ color: '#ea4335' }).setLngLat([end.lon, end.lat]).addTo(map); onCleanup(() => marker.remove()); }
+    if (end !== 'me') { const marker = new Marker(pinMarker('#ea4335')).setLngLat([end.lon, end.lat]).addTo(map); onCleanup(() => marker.remove()); }
     effect(() => {
       const via = stop();
       if (!via) return;
-      const marker = new Marker({ color: '#f9ab00' }).setLngLat([via.lon, via.lat]).addTo(map);
+      const marker = new Marker(pinMarker('#f59f00')).setLngLat([via.lon, via.lat]).addTo(map);
       onCleanup(() => marker.remove());
     });
     effect(() => drawRoutes(routes(), chosen(), pick));

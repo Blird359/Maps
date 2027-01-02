@@ -4,6 +4,8 @@ import { map, onStyle, applyLayers, styleReady } from './map';
 import { NAME, PALETTES } from './map-style';
 import { prefs, resolveMapStyle } from './prefs';
 import { POI_PADDING, poiFilter } from './map-rules/density';
+import { PIN_FOOT, pinImage } from './pins';
+import { hidePin } from './places';
 
 function draw(color: string, glyph: string, size = 56, scale = 1): ImageData | null {
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
@@ -70,15 +72,19 @@ function drawSelection(animate: boolean) {
   if (!selected) return;
   const cat = CATEGORIES.find((c) => c.id === selected!.category);
   const image = `sel-${cat?.id ?? (selected.saved ? 'saved' : 'other')}`;
-  const img = draw(cat?.color ?? (selected.saved ? '#f9ab00' : '#78849a'), cat?.glyph ?? 'dot', 112, 2);
+  // Un lieu enregistré garde son épingle, en plus grand ; les autres grandissent sur place.
+  const pin = !cat && !!selected.saved;
+  const img = pin ? pinImage('#f59f00', '', 4) : draw(cat?.color ?? '#78849a', cat?.glyph ?? 'dot', 112, 2);
   if (img && !map.hasImage(image)) map.addImage(image, img, { pixelRatio: 2 });
+  // L'image de l'épingle est deux fois plus grande que nature.
+  const anchor = pin ? { 'icon-anchor': 'bottom' as const, 'icon-offset': [0, PIN_FOOT * 2] as [number, number] } : {};
   const p = PALETTES[resolveMapStyle()];
   map.addSource('selected', { type: 'geojson', data: { type: 'Feature', properties: { name: selected.name },
     geometry: { type: 'Point', coordinates: [selected.lon, selected.lat] } } });
   // Au-dessus de tout : la collision masque la petite icône et son nom en dessous.
   map.addLayer({ id: 'selected', type: 'symbol', source: 'selected',
-    layout: { 'icon-image': image, 'icon-size': animate ? 0.5 : 1, 'icon-allow-overlap': true, 'text-allow-overlap': true,
-      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 2.3], 'text-max-width': 10 },
+    layout: { ...anchor, 'icon-image': image, 'icon-size': animate ? 0.5 : 1, 'icon-allow-overlap': true, 'text-allow-overlap': true,
+      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, pin ? 0.6 : 2.3], 'text-max-width': 10 },
     paint: { 'text-color': p.poiText, 'text-halo-color': p.halo, 'text-halo-width': 2 } });
   if (!animate) return;
   const start = performance.now();
@@ -94,6 +100,7 @@ function drawSelection(animate: boolean) {
 
 export function selectPlace(place: Selection | null) {
   selected = place;
+  hidePin(place?.saved && !place.category ? [place.lon, place.lat] : null);
   if (styleReady()) drawSelection(!!place && prefs.animations);
 }
 

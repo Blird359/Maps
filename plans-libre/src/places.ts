@@ -1,7 +1,8 @@
-import { LngLatBounds, type GeoJSONSource } from 'maplibre-gl';
+import { LngLatBounds, type ExpressionSpecification, type GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import { map, onStyle, styleReady } from './map';
 import { mapPadding } from './padding';
+import { PIN_FOOT, PIN_HEAD, pinImage } from './pins';
 import { listFolders, type Folder } from './store';
 import type { PlaceFeature } from './importers';
 
@@ -13,31 +14,34 @@ export const MARKED: Record<string, { image: string; glyph: string; color: strin
   'Déjà fait': { image: 'list-done', glyph: '✓', color: '#188038' },
 };
 
-function badge({ glyph, color }: { glyph: string; color: string }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 52;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = color;
-  g.strokeStyle = '#fff';
-  g.lineWidth = 5;
-  g.beginPath();
-  g.arc(26, 26, 23, 0, 2 * Math.PI);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#fff';
-  g.font = 'bold 28px system-ui';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(glyph, 26, 28);
-  return g.getImageData(0, 0, 52, 52);
+const PIN_COLOR = '#f59f00';
+/** De loin les épingles restent fines, de près elles prennent du volume. */
+const PIN_SIZE: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 5, 0.75, 11, 0.9, 15, 1.15, 18, 1.3];
+/** Taille d'un groupe : fixe par palier, pour que le nombre reste centré dans la tête. */
+const GROUP_SIZES = [[0, 1.2], [10, 1.4], [50, 1.6]] as const;
+const byCount = <T>(value: (size: number) => T) => ['step', ['get', 'point_count'], value(GROUP_SIZES[0][1]),
+  ...GROUP_SIZES.slice(1).flatMap(([from, size]) => [from, value(size)])] as unknown as ExpressionSpecification;
+
+function addPin(name: string, color: string, glyph = '') {
+  const image = pinImage(color, glyph, 3);
+  if (image && !map.hasImage(name)) map.addImage(name, image, { pixelRatio: 3 });
 }
+
+/** Lieu ouvert : sa petite épingle s'efface sous la grande. */
+let opened: [number, number] | null = null;
+export function hidePin(at: [number, number] | null) {
+  if (opened?.[0] === at?.[0] && opened?.[1] === at?.[1]) return;
+  opened = at;
+  if (styleReady()) draw();
+}
+const isOpened = ({ geometry: g }: Feature) => g.type === 'Point' && g.coordinates[0] === opened?.[0] && g.coordinates[1] === opened?.[1];
 
 /** Les points sont dans leur propre source, pour se regrouper quand on recule ; les tracés à part. */
 const data = (points: boolean): FeatureCollection => ({
   type: 'FeatureCollection',
   features: folders.filter((f) => f.visible).flatMap((folder) =>
     folder.features.map((f, i): Feature => ({ ...f, properties: { ...f.properties, folder: folder.id, index: i, icon: MARKED[folder.name]?.image ?? '' } })))
-    .filter((f) => (f.geometry.type === 'Point') === points),
+    .filter((f) => (f.geometry.type === 'Point') === points && !isOpened(f)),
 });
 
 function draw() {
@@ -50,16 +54,22 @@ function draw() {
   map.addSource('places-pins', { type: 'geojson', data: data(true), cluster: true, clusterRadius: 44, clusterMaxZoom: 13 });
   map.addLayer({ id: 'places-lines', type: 'line', source: 'places',
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e8590c', 'line-width': 4 } });
-  map.addLayer({ id: 'places-points', type: 'circle', source: 'places-pins', filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'icon'], '']],
-    paint: { 'circle-radius': 8, 'circle-color': '#f9ab00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
-  for (const mark of Object.values(MARKED)) if (!map.hasImage(mark.image)) map.addImage(mark.image, badge(mark), { pixelRatio: 2 });
+  addPin('pin-saved', PIN_COLOR);
+  for (const mark of Object.values(MARKED)) addPin(mark.image, mark.color, mark.glyph);
+  // Debout face à l'écran, pointe sur le lieu : elles se dressent quand la carte est inclinée.
+  const pin = { 'icon-anchor': 'bottom' as const, 'icon-offset': [0, PIN_FOOT] as [number, number], 'icon-allow-overlap': true };
+  map.addLayer({ id: 'places-points', type: 'symbol', source: 'places-pins', filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'icon'], '']],
+    layout: { ...pin, 'icon-image': 'pin-saved', 'icon-size': PIN_SIZE } });
   map.addLayer({ id: 'places-marked', type: 'symbol', source: 'places-pins', filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'icon'], '']],
-    layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true } });
-  map.addLayer({ id: 'places-clusters', type: 'circle', source: 'places-pins', filter: ['has', 'point_count'],
-    paint: { 'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 22], 'circle-color': '#f9ab00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    layout: { ...pin, 'icon-image': ['get', 'icon'], 'icon-size': PIN_SIZE } });
+  map.addLayer({ id: 'places-clusters', type: 'symbol', source: 'places-pins', filter: ['has', 'point_count'],
+    layout: { ...pin, 'icon-image': 'pin-saved', 'icon-size': byCount((size) => size) } });
   map.addLayer({ id: 'places-counts', type: 'symbol', source: 'places-pins', filter: ['has', 'point_count'],
-    layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-allow-overlap': true },
-    paint: { 'text-color': '#1f2329' } });
+    layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'],
+      'text-size': byCount((size) => Math.round(11 * size)),
+      // En « em » : hauteur de la tête rapportée à la taille du texte.
+      'text-offset': [0, -PIN_HEAD / 11], 'text-allow-overlap': true },
+    paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(90,50,0,.55)', 'text-halo-width': 1 } });
 }
 
 /** Un regroupement touché : on zoome jusqu'à ce qu'il s'ouvre. */

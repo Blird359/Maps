@@ -1,6 +1,7 @@
 /** Boucles : on choisit le départ et la distance, plusieurs propositions s'affichent sur la carte. */
 import { errorText } from '../dom';
 import { Marker, type MapMouseEvent } from 'maplibre-gl';
+import { pinMarker } from '../pins';
 import { onCleanup, signal, untrack } from '../fw/signal';
 import { listen } from '../fw/life';
 import { map } from '../map';
@@ -80,7 +81,7 @@ export function showLoop() {
         () => {
           const s = start();
           marker?.remove();
-          marker = s ? new Marker({ color: '#2e7d32' }).setLngLat([s.lon, s.lat]).addTo(map) : null;
+          marker = s ? new Marker(pinMarker('#2e7d32')).setLngLat([s.lon, s.lat]).addTo(map) : null;
           return [note(s ? 'Départ : le point choisi (touchez la carte pour le déplacer).'
             : lastFix ? 'Départ : votre position. Touchez la carte pour partir d’ailleurs.' : 'Touchez la carte pour choisir le départ.'),
             s ? actions(button('Partir de ma position', () => { startWatching(); start.set(null); }, { icon: 'locate' })) : null];

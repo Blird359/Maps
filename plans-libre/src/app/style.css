@@ -384,10 +384,18 @@ body[data-screen='directions'] .sheet-body .actions .button.primary { flex: 1 0 
 
 .monument span { color: #151716; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
 :root[data-theme='dark'] .monument span { color: #f4f6ef; text-shadow: 0 0 3px #151716, 0 0 3px #151716, 0 0 3px #151716; }
-.me-dot { background: #151716; border-color: var(--accent); border-width: 5px; }
-.me-cone { background: linear-gradient(#15171600, #151716a0); }
-.me.stale .me-dot { background: #9aa4b2; }
-:root[data-theme='dark'] .me-dot { background: var(--accent); border-color: #151716; }
+/* Ma position : une bille en relief posée dans un halo, visible même de très loin. */
+.me-dot { z-index: 1; border: 3px solid #fff; background: radial-gradient(circle at 34% 28%, #9ccaff 0%, #1a73e8 45%, #0b4394 100%);
+  box-shadow: 0 0 0 1px #0003, 0 3px 6px #0007, inset 0 -2px 3px #0004; }
+.me::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #1a73e866 35%, #1a73e822 60%, #1a73e800 72%); animation: me-pulse 2.4s ease-in-out infinite; }
+.me-cone { background: linear-gradient(#1a73e800, #1a73e8b0); }
+.me.stale .me-dot { background: radial-gradient(circle at 34% 28%, #e3e7ee 0%, #9aa4b2 50%, #6b7482 100%); }
+.me.stale::before, .me.arrow::before { display: none; }
+@keyframes me-pulse { 0%, 100% { transform: scale(.8); opacity: .65; } 50% { transform: scale(1.25); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .me::before { animation: none; } }
+.maplibregl-marker.me { z-index: 2; }
+.pin-3d { display: block; }
 
 @media (min-width: 760px) {
   .home-head { right: auto; width: 420px; }
